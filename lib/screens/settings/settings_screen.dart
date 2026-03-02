@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../constants/app_constants.dart';
+import '../../providers/theme_provider.dart';
 import '../../providers/user_provider.dart';
 import '../../widgets/shared_widgets.dart';
 
 /// Settings screen with profile editing, notification toggles,
-/// and app disclaimer.
+/// dark/light mode toggle, and app disclaimer.
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
@@ -115,18 +116,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         color: AppColors.lavender, size: 20),
                   ),
                   const SizedBox(width: 14),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Edit Profile',
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.textDark,
+                        color: Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
                   ),
-                  const Icon(Icons.chevron_right_rounded,
-                      color: AppColors.textLight),
+                  Icon(Icons.chevron_right_rounded,
+                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.4)),
                 ],
               ),
             ),
@@ -172,62 +173,55 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             const SizedBox(height: 20),
 
-            // App Theme
+            // Appearance / Theme section
             const SectionHeader(
               title: 'Appearance',
               icon: Icons.palette_outlined,
             ),
             GlowCard(
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: AppColors.peachLight,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(Icons.light_mode_rounded,
-                        color: AppColors.peach, size: 20),
-                  ),
-                  const SizedBox(width: 14),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Light Mode',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textDark,
-                          ),
+                  Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: AppColors.peachLight,
+                          borderRadius: BorderRadius.circular(12),
                         ),
-                        Text(
-                          'Currently active',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: AppColors.textLight,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: AppColors.mintLight,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: const Text(
-                      '✓ Active',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.mintDark,
+                        child: const Icon(Icons.brightness_6_rounded,
+                            color: AppColors.peach, size: 20),
                       ),
-                    ),
+                      const SizedBox(width: 14),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Theme Mode',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            Text(
+                              'Choose your preferred display style',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textLight,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Consumer<ThemeProvider>(
+                    builder: (context, themeProvider, _) =>
+                        _ThemeModeSelector(themeProvider: themeProvider),
                   ),
                 ],
               ),
@@ -261,7 +255,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       ),
                       const SizedBox(width: 14),
-                      const Column(
+                      Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
@@ -269,14 +263,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.textDark,
+                              color: Theme.of(context).colorScheme.onSurface,
                             ),
                           ),
                           Text(
                             'Version 1.0.0',
                             style: TextStyle(
                               fontSize: 12,
-                              color: AppColors.textLight,
+                              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
                             ),
                           ),
                         ],
@@ -288,7 +282,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     AppStrings.tagline,
                     style: TextStyle(
                       fontSize: 14,
-                      color: AppColors.textMedium,
+                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.65),
                     ),
                   ),
                 ],
@@ -298,21 +292,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
             // Disclaimer
             GlowCard(
-              backgroundColor: AppColors.coralLight,
+              backgroundColor: Theme.of(context).brightness == Brightness.dark
+                  ? AppColors.coral.withValues(alpha: 0.10)
+                  : AppColors.coralLight,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Row(
+                  Row(
                     children: [
-                      Icon(Icons.warning_amber_rounded,
+                      const Icon(Icons.warning_amber_rounded,
                           color: AppColors.coral, size: 20),
-                      SizedBox(width: 8),
+                      const SizedBox(width: 8),
                       Text(
                         'Disclaimer',
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.textDark,
+                          color: Theme.of(context).colorScheme.onSurface,
                         ),
                       ),
                     ],
@@ -322,7 +318,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     AppStrings.disclaimer,
                     style: TextStyle(
                       fontSize: 13,
-                      color: AppColors.textMedium,
+                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.65),
                       height: 1.5,
                     ),
                   ),
@@ -411,6 +407,7 @@ class _NotificationToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(
@@ -431,17 +428,17 @@ class _NotificationToggle extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.textDark,
+                    color: cs.onSurface,
                   ),
                 ),
                 Text(
                   subtitle,
                   style: TextStyle(
                     fontSize: 12,
-                    color: AppColors.textLight,
+                    color: cs.onSurface.withValues(alpha: 0.5),
                   ),
                 ),
               ],
@@ -459,6 +456,104 @@ class _NotificationToggle extends StatelessWidget {
             }),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Widget showing three theme mode buttons: Light, System, Dark
+class _ThemeModeSelector extends StatelessWidget {
+  final ThemeProvider themeProvider;
+
+  const _ThemeModeSelector({required this.themeProvider});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        _ThemeModeButton(
+          label: 'Light',
+          icon: Icons.light_mode_rounded,
+          isSelected: themeProvider.themeMode == ThemeMode.light,
+          selectedColor: const Color(0xFFFF9800),
+          onTap: () => themeProvider.setThemeMode(ThemeMode.light),
+        ),
+        const SizedBox(width: 8),
+        _ThemeModeButton(
+          label: 'System',
+          icon: Icons.brightness_auto_rounded,
+          isSelected: themeProvider.themeMode == ThemeMode.system,
+          selectedColor: AppColors.lavender,
+          onTap: () => themeProvider.setThemeMode(ThemeMode.system),
+        ),
+        const SizedBox(width: 8),
+        _ThemeModeButton(
+          label: 'Dark',
+          icon: Icons.dark_mode_rounded,
+          isSelected: themeProvider.themeMode == ThemeMode.dark,
+          selectedColor: const Color(0xFF5C35C9),
+          onTap: () => themeProvider.setThemeMode(ThemeMode.dark),
+        ),
+      ],
+    );
+  }
+}
+
+/// Individual mode selection button with icon + label
+class _ThemeModeButton extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final bool isSelected;
+  final Color selectedColor;
+  final VoidCallback onTap;
+
+  const _ThemeModeButton({
+    required this.label,
+    required this.icon,
+    required this.isSelected,
+    required this.selectedColor,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final unselectedColor = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.4);
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            color: isSelected
+                ? selectedColor.withValues(alpha: 0.12)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: isSelected ? selectedColor : unselectedColor,
+              width: isSelected ? 2 : 1,
+            ),
+          ),
+          child: Column(
+            children: [
+              Icon(
+                icon,
+                color: isSelected ? selectedColor : unselectedColor,
+                size: 22,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight:
+                      isSelected ? FontWeight.w700 : FontWeight.w400,
+                  color: isSelected ? selectedColor : unselectedColor,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

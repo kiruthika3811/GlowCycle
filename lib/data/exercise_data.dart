@@ -27,6 +27,7 @@ class ExerciseData {
       ],
       isPeriodSafe: true,
       category: 'yoga',
+      videoUrl: 'https://www.youtube.com/watch?v=v7AYKMP6rOE',
     ),
     ExerciseItem(
       name: 'Cat-Cow Stretch',
@@ -51,6 +52,7 @@ class ExerciseData {
       ],
       isPeriodSafe: true,
       category: 'yoga',
+      videoUrl: 'https://www.youtube.com/watch?v=kqnua4rHVVA',
     ),
     ExerciseItem(
       name: 'Child\'s Pose (Balasana)',
@@ -75,6 +77,7 @@ class ExerciseData {
       ],
       isPeriodSafe: true,
       category: 'yoga',
+      videoUrl: 'https://www.youtube.com/watch?v=qZ_KaolqCOw',
     ),
     ExerciseItem(
       name: 'Legs Up The Wall',
@@ -99,6 +102,7 @@ class ExerciseData {
       ],
       isPeriodSafe: true,
       category: 'yoga',
+      videoUrl: 'https://www.youtube.com/watch?v=FQ3gEH95GWc',
     ),
     ExerciseItem(
       name: 'Cobra Pose (Bhujangasana)',
@@ -123,6 +127,7 @@ class ExerciseData {
       ],
       isPeriodSafe: false,
       category: 'yoga',
+      videoUrl: 'https://www.youtube.com/watch?v=JDcdhTuycOI',
     ),
     ExerciseItem(
       name: 'Bridge Pose (Setu Bandhasana)',
@@ -147,6 +152,7 @@ class ExerciseData {
       ],
       isPeriodSafe: false,
       category: 'yoga',
+      videoUrl: 'https://www.youtube.com/watch?v=o_HWqw3DnKI',
     ),
   ];
 
@@ -175,6 +181,7 @@ class ExerciseData {
       ],
       isPeriodSafe: true,
       category: 'cardio',
+      videoUrl: 'https://www.youtube.com/watch?v=njeZ29umqVE',
     ),
     ExerciseItem(
       name: 'Gentle Stretching',
@@ -198,6 +205,7 @@ class ExerciseData {
       ],
       isPeriodSafe: true,
       category: 'stretching',
+      videoUrl: 'https://www.youtube.com/watch?v=g_tea8ZNk5A',
     ),
     ExerciseItem(
       name: 'Deep Breathing Exercise',
@@ -221,6 +229,7 @@ class ExerciseData {
       ],
       isPeriodSafe: true,
       category: 'breathing',
+      videoUrl: 'https://www.youtube.com/watch?v=tybOi4hjZFQ',
     ),
     ExerciseItem(
       name: 'Spot Jogging',
@@ -244,6 +253,7 @@ class ExerciseData {
       ],
       isPeriodSafe: false,
       category: 'cardio',
+      videoUrl: 'https://www.youtube.com/watch?v=d5EtTFqWprA',
     ),
     ExerciseItem(
       name: 'Swimming / Water Walking',
@@ -267,6 +277,7 @@ class ExerciseData {
       ],
       isPeriodSafe: true,
       category: 'cardio',
+      videoUrl: 'https://www.youtube.com/watch?v=7P5HxMFVkSw',
     ),
   ];
 
@@ -284,6 +295,7 @@ class ExerciseData {
         'Butterfly Pose (2 min)',
         'Child\'s Pose (2 min)',
       ],
+      videoUrl: 'https://www.youtube.com/watch?v=6UoODCHMZpI',
     ),
     WorkoutRoutine(
       name: '15-Min Stress Buster 🧘',
@@ -297,6 +309,7 @@ class ExerciseData {
         'Legs Up The Wall (3 min)',
         'Final Relaxation (2 min)',
       ],
+      videoUrl: 'https://www.youtube.com/watch?v=COp7BR_Dvps',
     ),
     WorkoutRoutine(
       name: '20-Min Active Flow 💪',
@@ -311,6 +324,7 @@ class ExerciseData {
         'Butterfly Pose (3 min)',
         'Cool Down Stretches (4 min)',
       ],
+      videoUrl: 'https://www.youtube.com/watch?v=UItWltVZZmE',
     ),
     WorkoutRoutine(
       name: '15-Min Period Comfort 🌸',
@@ -324,6 +338,7 @@ class ExerciseData {
         'Child\'s Pose (3 min)',
         'Legs Up The Wall (3 min)',
       ],
+      videoUrl: 'https://www.youtube.com/watch?v=hH4PzYHveok',
     ),
   ];
 }
@@ -339,6 +354,7 @@ class ExerciseItem {
   final List<String> benefits;
   final bool isPeriodSafe;
   final String category;
+  final String videoUrl;
 
   const ExerciseItem({
     required this.name,
@@ -350,6 +366,7 @@ class ExerciseItem {
     required this.benefits,
     required this.isPeriodSafe,
     required this.category,
+    required this.videoUrl,
   });
 }
 
@@ -360,6 +377,7 @@ class WorkoutRoutine {
   final String description;
   final bool isPeriodSafe;
   final List<String> exercises;
+  final String videoUrl;
 
   const WorkoutRoutine({
     required this.name,
@@ -367,5 +385,6 @@ class WorkoutRoutine {
     required this.description,
     required this.isPeriodSafe,
     required this.exercises,
+    required this.videoUrl,
   });
 }

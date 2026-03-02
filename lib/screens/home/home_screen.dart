@@ -49,6 +49,10 @@ class HomeScreen extends StatelessWidget {
               _buildSupportMessage(profile, dayOfYear),
               const SizedBox(height: 16),
 
+              // ---- Smart Advisor Prompt ----
+              _buildAdvisorBanner(context),
+              const SizedBox(height: 16),
+
               // ---- Water Progress Card ----
               _buildWaterCard(context, waterProvider),
               const SizedBox(height: 16),
@@ -120,62 +124,61 @@ class HomeScreen extends StatelessWidget {
       emoji = '🌙';
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '$timeGreeting $emoji',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: AppColors.textMedium,
-                      fontWeight: FontWeight.w500,
+    return Builder(builder: (context) {
+      final cs = Theme.of(context).colorScheme;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '$timeGreeting $emoji',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: cs.onSurface.withValues(alpha: 0.6),
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    profile.name.isNotEmpty ? profile.name : 'Hey there!',
-                    style: const TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textDark,
+                    const SizedBox(height: 4),
+                    Text(
+                      profile.name.isNotEmpty ? profile.name : 'Hey there!',
+                      style: TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.w700,
+                        color: cs.onSurface,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            // Settings button
-            Builder(
-              builder: (context) {
-                return GestureDetector(
-                  onTap: () => Navigator.pushNamed(context, '/settings'),
-                  child: Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: AppColors.lavender.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: const Icon(Icons.settings_rounded, color: AppColors.lavender, size: 22),
+              // Settings button
+              GestureDetector(
+                onTap: () => Navigator.pushNamed(context, '/settings'),
+                child: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: AppColors.lavender.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(14),
                   ),
-                );
-              },
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        Text(
-          DateFormat('EEEE, MMMM d').format(DateTime.now()),
-          style: TextStyle(fontSize: 13, color: AppColors.textLight),
-        ),
-      ],
-    );
+                  child: const Icon(Icons.settings_rounded, color: AppColors.lavender, size: 22),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Builder(builder: (ctx) => Text(
+            DateFormat('EEEE, MMMM d').format(DateTime.now()),
+            style: TextStyle(fontSize: 13, color: Theme.of(ctx).colorScheme.onSurface.withValues(alpha: 0.45)),
+          )),
+        ],
+      );
+    });
   }
 
   // ======= MOOD CHECK-IN =======
@@ -232,24 +235,72 @@ class HomeScreen extends StatelessWidget {
   // ======= SUPPORTIVE MESSAGE =======
   Widget _buildSupportMessage(UserProfile profile, int dayIndex) {
     final message = GuidanceData.getTodaySupportiveMessage(profile, dayIndex);
-    return GlowCard(
-      backgroundColor: AppColors.peachLight,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      child: Row(
-        children: [
-          const Text('✨', style: TextStyle(fontSize: 20)),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              message,
-              style: const TextStyle(
-                fontSize: 13,
-                color: AppColors.textDark,
-                height: 1.5,
-                fontWeight: FontWeight.w500,
+    return Builder(builder: (context) {
+      final isDark = Theme.of(context).brightness == Brightness.dark;
+      return GlowCard(
+        backgroundColor: isDark
+            ? const Color(0xFF2A2140)
+            : AppColors.peachLight,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(
+          children: [
+            const Text('✨', style: TextStyle(fontSize: 20)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                message,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: Theme.of(context).colorScheme.onSurface,
+                  height: 1.5,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
+          ],
+        ),
+      );
+    });
+  }
+
+  // ======= SMART ADVISOR BANNER =======
+  Widget _buildAdvisorBanner(BuildContext context) {
+    return GlowCard(
+      onTap: () => Navigator.pushNamed(context, '/smart-advisor'),
+      gradient: AppColors.lavenderGradient,
+      child: Row(
+        children: [
+          Container(
+            width: 50,
+            height: 50,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.2),
+              borderRadius: BorderRadius.circular(15),
+            ),
+            child: const Center(child: Text('🤖', style: TextStyle(fontSize: 26))),
           ),
+          const SizedBox(width: 16),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Smart Health Advisor',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+                SizedBox(height: 2),
+                Text(
+                  'Tell me your problem, and I\'ll help!',
+                  style: TextStyle(fontSize: 12, color: Colors.white70),
+                ),
+              ],
+            ),
+          ),
+          const Icon(Icons.arrow_forward_ios_rounded, color: Colors.white70, size: 18),
         ],
       ),
     );
@@ -257,11 +308,11 @@ class HomeScreen extends StatelessWidget {
 
   // ======= WATER CARD =======
   Widget _buildWaterCard(BuildContext context, WaterProvider waterProvider) {
+    final cs = Theme.of(context).colorScheme;
     return GlowCard(
       onTap: () => Navigator.pushNamed(context, '/water-tracker'),
       child: Row(
         children: [
-          // Progress circle
           SizedBox(
             width: 56,
             height: 56,
@@ -275,10 +326,7 @@ class HomeScreen extends StatelessWidget {
                   valueColor: const AlwaysStoppedAnimation<Color>(AppColors.skyBlue),
                   strokeCap: StrokeCap.round,
                 ),
-                Text(
-                  '💧',
-                  style: const TextStyle(fontSize: 22),
-                ),
+                const Text('💧', style: TextStyle(fontSize: 22)),
               ],
             ),
           ),
@@ -287,12 +335,12 @@ class HomeScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Water Intake',
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.textDark,
+                    color: cs.onSurface,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -302,14 +350,13 @@ class HomeScreen extends StatelessWidget {
                       : '${waterProvider.glassesConsumed} / ${waterProvider.goalGlasses} glasses',
                   style: TextStyle(
                     fontSize: 13,
-                    color: waterProvider.goalMet ? AppColors.mint : AppColors.textMedium,
+                    color: waterProvider.goalMet ? AppColors.mint : cs.onSurface.withValues(alpha: 0.6),
                     fontWeight: waterProvider.goalMet ? FontWeight.w600 : FontWeight.w400,
                   ),
                 ),
               ],
             ),
           ),
-          // Quick add button
           GestureDetector(
             onTap: () => waterProvider.addGlass(),
             child: Container(
@@ -329,9 +376,13 @@ class HomeScreen extends StatelessWidget {
 
   // ======= PERIOD CARD =======
   Widget _buildPeriodCard(BuildContext context, PeriodProvider periodProvider) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cs = Theme.of(context).colorScheme;
     return GlowCard(
       onTap: () => Navigator.pushNamed(context, '/period-tracker'),
-      backgroundColor: AppColors.pinkLight.withValues(alpha: 0.5),
+      backgroundColor: isDark
+          ? const Color(0xFF2A1A22)
+          : AppColors.pinkLight.withValues(alpha: 0.5),
       child: Row(
         children: [
           Container(
@@ -348,20 +399,20 @@ class HomeScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Period Tracker',
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.textDark,
+                    color: cs.onSurface,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   periodProvider.statusMessage,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: AppColors.textMedium,
+                    color: cs.onSurface.withValues(alpha: 0.6),
                   ),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -369,7 +420,7 @@ class HomeScreen extends StatelessWidget {
               ],
             ),
           ),
-          const Icon(Icons.chevron_right_rounded, color: AppColors.textLight),
+          Icon(Icons.chevron_right_rounded, color: cs.onSurface.withValues(alpha: 0.4)),
         ],
       ),
     );
@@ -380,63 +431,67 @@ class HomeScreen extends StatelessWidget {
     final dietTip = GuidanceData.getTodayDietTip(profile, dayIndex);
     final foodFocus = GuidanceData.getDailyFoodFocus(profile);
 
-    return GlowCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: AppColors.mintLight,
-                  borderRadius: BorderRadius.circular(12),
+    return Builder(builder: (context) {
+      final isDark = Theme.of(context).brightness == Brightness.dark;
+      final cs = Theme.of(context).colorScheme;
+      return GlowCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: isDark ? AppColors.mint.withValues(alpha: 0.15) : AppColors.mintLight,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Center(child: Text(dietTip.emoji, style: const TextStyle(fontSize: 18))),
                 ),
-                child: Center(child: Text(dietTip.emoji, style: const TextStyle(fontSize: 18))),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      '🥗 Food Focus Today',
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textDark),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      dietTip.title,
-                      style: const TextStyle(fontSize: 12, color: AppColors.mint, fontWeight: FontWeight.w600),
-                    ),
-                  ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '🥗 Food Focus Today',
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: cs.onSurface),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        dietTip.title,
+                        style: const TextStyle(fontSize: 12, color: AppColors.mint, fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                  ),
                 ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              dietTip.description,
+              style: TextStyle(fontSize: 13, color: cs.onSurface.withValues(alpha: 0.65), height: 1.4),
+            ),
+            if (foodFocus.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: foodFocus.take(4).map((f) => Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: AppColors.mint.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(f, style: const TextStyle(fontSize: 11, color: AppColors.mintDark, fontWeight: FontWeight.w500)),
+                )).toList(),
               ),
             ],
-          ),
-          const SizedBox(height: 10),
-          Text(
-            dietTip.description,
-            style: TextStyle(fontSize: 13, color: AppColors.textMedium, height: 1.4),
-          ),
-          if (foodFocus.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: foodFocus.take(4).map((f) => Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: AppColors.mint.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(f, style: const TextStyle(fontSize: 11, color: AppColors.mintDark, fontWeight: FontWeight.w500)),
-              )).toList(),
-            ),
           ],
-        ],
-      ),
-    );
+        ),
+      );
+    });
   }
 
   // ======= DAILY EXERCISE =======
@@ -473,42 +528,48 @@ class HomeScreen extends StatelessWidget {
   }
 
   Widget _buildGuidanceCard(GuidanceItem item, String header, Color color, Color bgColor) {
-    return GlowCard(
-      backgroundColor: bgColor.withValues(alpha: 0.5),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(12),
+    return Builder(builder: (context) {
+      final isDark = Theme.of(context).brightness == Brightness.dark;
+      final cs = Theme.of(context).colorScheme;
+      return GlowCard(
+        backgroundColor: isDark
+            ? color.withValues(alpha: 0.08)
+            : bgColor.withValues(alpha: 0.5),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Center(child: Text(item.emoji, style: const TextStyle(fontSize: 18))),
             ),
-            child: Center(child: Text(item.emoji, style: const TextStyle(fontSize: 18))),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(header, style: TextStyle(fontSize: 12, color: color, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 4),
-                Text(
-                  item.title,
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textDark),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  item.description,
-                  style: TextStyle(fontSize: 12, color: AppColors.textMedium, height: 1.4),
-                ),
-              ],
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(header, style: TextStyle(fontSize: 12, color: color, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 4),
+                  Text(
+                    item.title,
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: cs.onSurface),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    item.description,
+                    style: TextStyle(fontSize: 12, color: cs.onSurface.withValues(alpha: 0.6), height: 1.4),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
-      ),
-    );
+          ],
+        ),
+      );
+    });
   }
 
   // ======= QUICK ACCESS =======
@@ -560,6 +621,12 @@ class HomeScreen extends StatelessWidget {
           onTap: () => Navigator.pushNamed(context, '/lifestyle-guide'),
         ),
         GlowIconButton(
+          icon: Icons.auto_awesome_rounded,
+          label: 'Advisor',
+          color: AppColors.lavenderDark,
+          onTap: () => Navigator.pushNamed(context, '/smart-advisor'),
+        ),
+        GlowIconButton(
           icon: Icons.settings_rounded,
           label: 'Settings',
           color: AppColors.textLight,
@@ -574,50 +641,54 @@ class HomeScreen extends StatelessWidget {
     final morningRoutine = GuidanceData.getMorningRoutine(profile);
     final eveningRoutine = GuidanceData.getEveningRoutine(profile);
 
-    return Column(
-      children: [
-        const SectionHeader(
-          title: 'Daily Routines',
-          icon: Icons.wb_sunny_rounded,
-        ),
-        // Morning routine
-        GlowCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                '☀️ Morning Routine',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.textDark),
-              ),
-              const SizedBox(height: 10),
-              ...morningRoutine.take(5).map((step) => Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3),
-                child: Text(step, style: const TextStyle(fontSize: 13, color: AppColors.textMedium, height: 1.5)),
-              )),
-            ],
+    return Builder(builder: (context) {
+      final isDark = Theme.of(context).brightness == Brightness.dark;
+      final cs = Theme.of(context).colorScheme;
+      return Column(
+        children: [
+          const SectionHeader(
+            title: 'Daily Routines',
+            icon: Icons.wb_sunny_rounded,
           ),
-        ),
-        const SizedBox(height: 8),
-        // Evening routine
-        GlowCard(
-          backgroundColor: AppColors.lavenderLight.withValues(alpha: 0.4),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                '🌙 Evening Routine',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.textDark),
-              ),
-              const SizedBox(height: 10),
-              ...eveningRoutine.take(5).map((step) => Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3),
-                child: Text(step, style: const TextStyle(fontSize: 13, color: AppColors.textMedium, height: 1.5)),
-              )),
-            ],
+          GlowCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '☀️ Morning Routine',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: cs.onSurface),
+                ),
+                const SizedBox(height: 10),
+                ...morningRoutine.take(5).map((step) => Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Text(step, style: TextStyle(fontSize: 13, color: cs.onSurface.withValues(alpha: 0.65), height: 1.5)),
+                )),
+              ],
+            ),
           ),
-        ),
-      ],
-    );
+          const SizedBox(height: 8),
+          GlowCard(
+            backgroundColor: isDark
+                ? AppColors.lavender.withValues(alpha: 0.08)
+                : AppColors.lavenderLight.withValues(alpha: 0.4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '🌙 Evening Routine',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: cs.onSurface),
+                ),
+                const SizedBox(height: 10),
+                ...eveningRoutine.take(5).map((step) => Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Text(step, style: TextStyle(fontSize: 13, color: cs.onSurface.withValues(alpha: 0.65), height: 1.5)),
+                )),
+              ],
+            ),
+          ),
+        ],
+      );
+    });
   }
 
   // ======= HEALTH TIP =======
@@ -669,21 +740,26 @@ class HomeScreen extends StatelessWidget {
 
   // ======= DISCLAIMER =======
   Widget _buildDisclaimer() {
-    return GlowCard(
-      backgroundColor: AppColors.coralLight,
-      padding: const EdgeInsets.all(12),
-      child: Row(
-        children: [
-          const Icon(Icons.info_outline_rounded, color: AppColors.coral, size: 16),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              AppStrings.disclaimer,
-              style: TextStyle(fontSize: 10, color: AppColors.textMedium, height: 1.4),
+    return Builder(builder: (context) {
+      final cs = Theme.of(context).colorScheme;
+      return GlowCard(
+        backgroundColor: AppColors.coralLight.withValues(
+          alpha: Theme.of(context).brightness == Brightness.dark ? 0.12 : 1.0,
+        ),
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            const Icon(Icons.info_outline_rounded, color: AppColors.coral, size: 16),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                AppStrings.disclaimer,
+                style: TextStyle(fontSize: 10, color: cs.onSurface.withValues(alpha: 0.6), height: 1.4),
+              ),
             ),
-          ),
-        ],
-      ),
-    );
+          ],
+        ),
+      );
+    });
   }
 }

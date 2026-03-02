@@ -85,25 +85,34 @@ class _WaterTrackerScreenState extends State<WaterTrackerScreen>
                       ScaleTransition(
                         scale: _scaleAnimation,
                         child: const Icon(
-                          Icons.water_drop_rounded,
+                          Icons.local_drink_rounded,
                           size: 40,
                           color: AppColors.skyBlue,
                         ),
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        '${waterProvider.totalMl} ml',
-                        style: const TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textDark,
+                        '${waterProvider.glassesConsumed}',
+                        style: TextStyle(
+                          fontSize: 44,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.skyBlue,
+                          height: 1,
                         ),
                       ),
                       Text(
-                        '${waterProvider.glassesConsumed} / ${waterProvider.goalGlasses} glasses',
+                        waterProvider.glassesConsumed == 1 ? 'glass' : 'glasses',
                         style: TextStyle(
                           fontSize: 14,
-                          color: AppColors.textMedium,
+                          fontWeight: FontWeight.w500,
+                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
+                        ),
+                      ),
+                      Text(
+                        'of ${waterProvider.goalGlasses}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.4),
                         ),
                       ),
                     ],
@@ -116,12 +125,16 @@ class _WaterTrackerScreenState extends State<WaterTrackerScreen>
             // Status message
             GlowCard(
               backgroundColor: waterProvider.goalMet
-                  ? AppColors.mintLight
-                  : AppColors.skyBlueLight,
+                  ? (Theme.of(context).brightness == Brightness.dark
+                      ? AppColors.mint.withValues(alpha: 0.12)
+                      : AppColors.mintLight)
+                  : (Theme.of(context).brightness == Brightness.dark
+                      ? AppColors.skyBlue.withValues(alpha: 0.10)
+                      : AppColors.skyBlueLight),
               child: Row(
                 children: [
                   Text(
-                    waterProvider.goalMet ? '🎉' : '💪',
+                    waterProvider.goalMet ? '🎉' : '💧',
                     style: const TextStyle(fontSize: 28),
                   ),
                   const SizedBox(width: 12),
@@ -129,10 +142,10 @@ class _WaterTrackerScreenState extends State<WaterTrackerScreen>
                     child: Text(
                       waterProvider.goalMet
                           ? 'Amazing! You reached your daily water goal! Keep it up!'
-                          : 'You need ${waterProvider.remainingGlasses} more glasses to reach your goal today.',
-                      style: const TextStyle(
+                          : 'You need ${waterProvider.remainingGlasses} more ${waterProvider.remainingGlasses == 1 ? "glass" : "glasses"} to reach your goal today.',
+                      style: TextStyle(
                         fontSize: 14,
-                        color: AppColors.textDark,
+                        color: Theme.of(context).colorScheme.onSurface,
                         height: 1.4,
                       ),
                     ),
@@ -143,22 +156,22 @@ class _WaterTrackerScreenState extends State<WaterTrackerScreen>
             const SizedBox(height: 24),
 
             // Add water section
-            const Text(
-              'Tap to add a glass of water (250ml)',
+            Text(
+              'Tap a glass to log your water intake',
               style: TextStyle(
                 fontSize: 14,
-                color: AppColors.textMedium,
+                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.55),
                 fontWeight: FontWeight.w500,
               ),
             ),
             const SizedBox(height: 16),
 
-            // Water bottle buttons grid
+            // Water glass buttons grid
             Wrap(
               spacing: 16,
               runSpacing: 16,
               alignment: WrapAlignment.center,
-              children: List.generate(8, (index) {
+              children: List.generate(waterProvider.goalGlasses.clamp(6, 12), (index) {
                 final isFilled = index < waterProvider.glassesConsumed;
                 return GestureDetector(
                   onTap: _addWater,
@@ -192,14 +205,14 @@ class _WaterTrackerScreenState extends State<WaterTrackerScreen>
                       children: [
                         Icon(
                           isFilled
-                              ? Icons.water_drop_rounded
-                              : Icons.water_drop_outlined,
+                              ? Icons.local_drink_rounded
+                              : Icons.local_drink_outlined,
                           color: isFilled ? Colors.white : AppColors.skyBlue,
                           size: 28,
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '250ml',
+                          '1 Glass',
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w600,
@@ -248,24 +261,26 @@ class _WaterTrackerScreenState extends State<WaterTrackerScreen>
 
             // Hydration tips
             GlowCard(
-              backgroundColor: AppColors.peachLight,
+              backgroundColor: Theme.of(context).brightness == Brightness.dark
+                  ? AppColors.peach.withValues(alpha: 0.08)
+                  : AppColors.peachLight,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     '💡 Hydration Tips',
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
-                      color: AppColors.textDark,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                   const SizedBox(height: 10),
-                  _tipItem('Start your day with warm water'),
-                  _tipItem('Keep a water bottle with you always'),
-                  _tipItem('Set hourly reminders'),
-                  _tipItem('Add lemon or cucumber for flavor'),
-                  _tipItem('Drink before you feel thirsty'),
+                  _tipItem(context, 'Start your day with a warm glass of water'),
+                  _tipItem(context, 'Keep a water bottle with you always'),
+                  _tipItem(context, 'Set hourly reminders to drink'),
+                  _tipItem(context, 'Add lemon or cucumber for flavor'),
+                  _tipItem(context, 'Drink before you feel thirsty'),
                 ],
               ),
             ),
@@ -276,7 +291,7 @@ class _WaterTrackerScreenState extends State<WaterTrackerScreen>
     );
   }
 
-  Widget _tipItem(String text) {
+  Widget _tipItem(BuildContext context, String text) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
@@ -286,9 +301,9 @@ class _WaterTrackerScreenState extends State<WaterTrackerScreen>
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
-                color: AppColors.textDark,
+                color: Theme.of(context).colorScheme.onSurface,
               ),
             ),
           ),

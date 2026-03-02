@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../constants/app_constants.dart';
 import '../../data/exercise_data.dart';
 import '../../widgets/shared_widgets.dart';
@@ -62,6 +63,23 @@ class _ExerciseScreenState extends State<ExerciseScreen>
   }
 }
 
+/// Opens a YouTube URL in the external browser
+Future<void> _launchVideo(BuildContext context, String url) async {
+  final uri = Uri.parse(url);
+  if (await canLaunchUrl(uri)) {
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } else {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not open video. Please try again.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+}
+
 /// Tab showing pre-built quick workout routines
 class _QuickRoutinesTab extends StatelessWidget {
   @override
@@ -119,7 +137,7 @@ class _QuickRoutinesTab extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 12),
-              // Tags
+              // Tags row
               Row(
                 children: [
                   _buildTag(routine.duration, AppColors.lavender),
@@ -136,6 +154,9 @@ class _QuickRoutinesTab extends StatelessWidget {
                   ),
                 ],
               ),
+              const SizedBox(height: 12),
+              // Watch Video button
+              _VideoButton(videoUrl: routine.videoUrl),
             ],
           ),
         );
@@ -171,6 +192,47 @@ class _QuickRoutinesTab extends StatelessWidget {
   }
 }
 
+/// Reusable "Watch Video" button that opens YouTube
+class _VideoButton extends StatelessWidget {
+  final String videoUrl;
+  const _VideoButton({required this.videoUrl});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () => _launchVideo(context, videoUrl),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFFFF0000), Color(0xFFCC0000)],
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+          ),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: const [
+            Icon(Icons.play_circle_fill_rounded,
+                color: Colors.white, size: 20),
+            SizedBox(width: 8),
+            Text(
+              'Watch Tutorial on YouTube',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Bottom sheet showing workout routine details
 class _RoutineDetailSheet extends StatelessWidget {
   final WorkoutRoutine routine;
@@ -179,10 +241,10 @@ class _RoutineDetailSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: MediaQuery.of(context).size.height * 0.7,
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      height: MediaQuery.of(context).size.height * 0.75,
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: Column(
         children: [
@@ -237,6 +299,9 @@ class _RoutineDetailSheet extends StatelessWidget {
                       ),
                     ),
                   ],
+                  const SizedBox(height: 20),
+                  // Video button
+                  _VideoButton(videoUrl: routine.videoUrl),
                   const SizedBox(height: 24),
                   const Text(
                     'Routine Steps:',
@@ -449,6 +514,10 @@ class _ExerciseCardState extends State<_ExerciseCard> {
                       height: 1.5,
                     ),
                   ),
+                  const SizedBox(height: 16),
+
+                  // Watch Video button
+                  _VideoButton(videoUrl: exercise.videoUrl),
                   const SizedBox(height: 16),
 
                   // Steps

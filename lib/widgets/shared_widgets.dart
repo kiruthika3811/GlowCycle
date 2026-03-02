@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import '../constants/app_constants.dart';
 
 /// A reusable gradient card widget with soft shadows and rounded corners.
-/// Used throughout the app for consistent card styling.
+/// Automatically adapts to light/dark theme — uses Theme surface color
+/// unless a specific [backgroundColor] or [gradient] is provided.
 class GlowCard extends StatelessWidget {
   final Widget child;
   final LinearGradient? gradient;
@@ -25,15 +26,23 @@ class GlowCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    // Default card background: white in light, dark surface in dark mode
+    final defaultBg = isDark
+        ? const Color(0xFF1E1B2E)
+        : Colors.white;
+
     return Container(
       margin: margin ?? const EdgeInsets.symmetric(vertical: 6),
       decoration: BoxDecoration(
         gradient: gradient,
-        color: gradient == null ? (backgroundColor ?? Colors.white) : null,
+        color: gradient == null ? (backgroundColor ?? defaultBg) : null,
         borderRadius: BorderRadius.circular(borderRadius),
         boxShadow: [
           BoxShadow(
-            color: AppColors.lavender.withValues(alpha: 0.08),
+            color: isDark
+                ? Colors.black.withValues(alpha: 0.25)
+                : AppColors.lavender.withValues(alpha: 0.08),
             blurRadius: 20,
             offset: const Offset(0, 4),
           ),
@@ -73,6 +82,7 @@ class GlowIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final textColor = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7);
     return GestureDetector(
       onTap: onTap,
       child: Column(
@@ -93,7 +103,7 @@ class GlowIconButton extends StatelessWidget {
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w500,
-              color: AppColors.textMedium,
+              color: textColor,
             ),
             textAlign: TextAlign.center,
           ),
@@ -104,6 +114,7 @@ class GlowIconButton extends StatelessWidget {
 }
 
 /// A section header with title and optional action button.
+/// Text colour adapts to the current theme automatically.
 class SectionHeader extends StatelessWidget {
   final String title;
   final String? actionText;
@@ -120,6 +131,7 @@ class SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final onSurface = Theme.of(context).colorScheme.onSurface;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
       child: Row(
@@ -130,10 +142,10 @@ class SectionHeader extends StatelessWidget {
           ],
           Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w700,
-              color: AppColors.textDark,
+              color: onSurface,
             ),
           ),
           const Spacer(),
@@ -229,6 +241,7 @@ class GlowProgressBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final labelColor = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -239,7 +252,7 @@ class GlowProgressBar extends StatelessWidget {
               label!,
               style: TextStyle(
                 fontSize: 13,
-                color: AppColors.textMedium,
+                color: labelColor,
                 fontWeight: FontWeight.w500,
               ),
             ),
