@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../constants/app_constants.dart';
 import '../../data/food_data.dart';
+import '../../models/user_profile.dart';
+import '../../providers/user_provider.dart';
+import '../../providers/wellness_provider.dart';
 import '../../widgets/shared_widgets.dart';
 
-/// Food guide screen with meal plans, helpful foods, and foods to avoid.
-/// Uses tabs for organized navigation between sections.
+/// Personalized Indian Diet Planner supporting Vegetarian, Non-Vegetarian,
+/// and Vegan preferences, PCOS/PCOD-friendly meals, 5-meal daily tracking,
+/// and balanced nutrition guidance without medical cure promises.
 class FoodGuideScreen extends StatefulWidget {
   const FoodGuideScreen({super.key});
 
@@ -15,6 +20,7 @@ class FoodGuideScreen extends StatefulWidget {
 class _FoodGuideScreenState extends State<FoodGuideScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
+  String? _selectedDietFilter;
 
   @override
   void initState() {
@@ -30,378 +36,383 @@ class _FoodGuideScreenState extends State<FoodGuideScreen>
 
   @override
   Widget build(BuildContext context) {
+    final profile = context.watch<UserProvider>().profile;
+    final wellness = context.watch<WellnessProvider>();
+    final activeDiet =
+        _selectedDietFilter ?? profile?.normalizedDiet ?? 'Vegetarian';
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Food Guide 🥗'),
+        title: const Text('Personalized Diet Planner 🥗'),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_rounded),
           onPressed: () => Navigator.pop(context),
         ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.camera_alt_rounded),
+            tooltip: 'AI Food Photo Scanner',
+            onPressed: () => Navigator.pushNamed(context, '/food-scanner'),
+          ),
+        ],
         bottom: TabBar(
           controller: _tabController,
-          labelColor: AppColors.lavender,
+          labelColor: AppColors.lavenderDark,
           unselectedLabelColor: AppColors.textLight,
-          indicatorColor: AppColors.lavender,
-          indicatorSize: TabBarIndicatorSize.label,
+          indicatorColor: AppColors.lavenderDark,
           tabs: const [
-            Tab(text: 'Meal Plans'),
-            Tab(text: 'Good Foods'),
-            Tab(text: 'Avoid'),
+            Tab(text: 'Today\'s Meals'),
+            Tab(text: 'Indian Plans'),
+            Tab(text: 'Good & Limit'),
           ],
         ),
       ),
       body: TabBarView(
         controller: _tabController,
         children: [
-          _MealPlansTab(),
-          _GoodFoodsTab(),
-          _AvoidFoodsTab(),
+          _buildTodayPersonalizedTab(context, profile, wellness, activeDiet),
+          _buildAllMealPlansTab(context),
+          _buildGoodAndAvoidTab(context),
         ],
       ),
     );
   }
-}
 
-/// Tab showing daily meal plan suggestions
-class _MealPlansTab extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildTodayPersonalizedTab(
+    BuildContext context,
+    UserProfile? profile,
+    WellnessProvider wellness,
+    String activeDiet,
+  ) {
+    final hasPcos = profile?.hasPCOD ?? false;
+    final hasWeight = profile?.hasWeightConcerns ?? false;
+    final plan = _personalizedMealsFor(activeDiet, hasPcos: hasPcos, hasWeight: hasWeight);
+    final cs = Theme.of(context).colorScheme;
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Diet preference filter chips
+          GlowCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Tailored for: $activeDiet${hasPcos ? " • PCOS-Friendly" : ""}${hasWeight ? " • Weight Balance" : ""}',
+                  style: const TextStyle(
+                      fontSize: 13.5, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  children: ['Vegetarian', 'Non-Vegetarian', 'Vegan'].map((d) {
+                    return ChoiceChip(
+                      label: Text(d, style: const TextStyle(fontSize: 12)),
+                      selected: activeDiet == d,
+                      selectedColor: AppColors.mintLight,
+                      onSelected: (_) =>
+                          setState(() => _selectedDietFilter = d),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Today\'s Meals Logged: ${wellness.todayMealsDone.length}/5',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: cs.onSurface.withValues(alpha: 0.7),
+                      ),
+                    ),
+                    Text(
+                      '${(wellness.dietCompletionProgress * 100).round()}%',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.mintDark,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                LinearProgressIndicator(
+                  value: wellness.dietCompletionProgress,
+                  minHeight: 6,
+                  borderRadius: BorderRadius.circular(6),
+                  backgroundColor: AppColors.mint.withValues(alpha: 0.2),
+                  valueColor:
+                      const AlwaysStoppedAnimation<Color>(AppColors.mintDark),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // 5 Meal Cards with check-off tracking
+          ...plan.map((m) {
+            final slot = m['slot']!;
+            final done = wellness.todayMealsDone.contains(slot);
+            return GlowCard(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: done,
+                activeColor: AppColors.mintDark,
+                onChanged: (_) => wellness.toggleMeal(slot),
+                title: Text(
+                  '${m['icon']} $slot (${m['time']})',
+                  style: const TextStyle(
+                      fontSize: 14.5, fontWeight: FontWeight.w700),
+                ),
+                subtitle: Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    '${m['items']}\n💡 ${m['tip']}',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      height: 1.45,
+                      color: cs.onSurface.withValues(alpha: 0.75),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }),
+
+          // Non-curing disclaimer
+          GlowCard(
+            backgroundColor: AppColors.coralLight.withValues(
+              alpha: Theme.of(context).brightness == Brightness.dark ? 0.1 : 1,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.info_outline_rounded,
+                    color: AppColors.coral, size: 18),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Balanced nutrition supports energy, digestion, and hormone wellness, but no diet cures a medical condition. Consult a doctor or registered dietitian for personalized medical nutrition.',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: cs.onSurface.withValues(alpha: 0.7),
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<Map<String, String>> _personalizedMealsFor(
+    String diet, {
+    required bool hasPcos,
+    required bool hasWeight,
+  }) {
+    final pcosNote = hasPcos
+        ? 'Low-GI pairing helps keep blood sugar steady.'
+        : (hasWeight
+            ? 'Rich in protein & fiber to keep you satisfied.'
+            : 'Balanced home-style nutrition.');
+
+    if (diet == 'Vegan') {
+      return [
+        {
+          'slot': 'Breakfast',
+          'time': '7:30–8:30 AM',
+          'icon': '🌅',
+          'items':
+              '2 Ragi dosas or Moong dal chilla with mint chutney + soaked chia/flaxseeds in warm water',
+          'tip': pcosNote,
+        },
+        {
+          'slot': 'Morning Snack',
+          'time': '10:30 AM',
+          'icon': '🍎',
+          'items': 'Handful of soaked almonds & walnuts + 1 guava or apple',
+          'tip': 'Healthy fats support hormone and skin health.',
+        },
+        {
+          'slot': 'Lunch',
+          'time': '12:30–1:30 PM',
+          'icon': '🍽️',
+          'items':
+              'Millet/brown rice or 2 phulkas + palak dal + stir-fried tofu & bhindi + cucumber-carrot salad',
+          'tip': 'Eat vegetables first, then protein & carbs.',
+        },
+        {
+          'slot': 'Evening Snack',
+          'time': '4:30 PM',
+          'icon': '🍵',
+          'items': 'Spearmint or ginger tea + roasted chana or boiled black chana sundal',
+          'tip': 'Plant protein curbs evening sugar cravings.',
+        },
+        {
+          'slot': 'Dinner',
+          'time': '7:30 PM',
+          'icon': '🌙',
+          'items': 'Vegetable moong khichdi with lauki/spinach + light lemon soup',
+          'tip': 'Finish dinner 2 hours before sleep.',
+        },
+      ];
+    }
+
+    if (diet == 'Non-Vegetarian') {
+      return [
+        {
+          'slot': 'Breakfast',
+          'time': '7:30–8:30 AM',
+          'icon': '🌅',
+          'items':
+              '2 boiled eggs or vegetable omelette + 1–2 idlis with sambar (or multigrain toast)',
+          'tip': pcosNote,
+        },
+        {
+          'slot': 'Morning Snack',
+          'time': '10:30 AM',
+          'icon': '🍎',
+          'items': '5 soaked almonds + pumpkin seeds + 1 seasonal fruit',
+          'tip': 'Zinc and omega-3s support hair and skin.',
+        },
+        {
+          'slot': 'Lunch',
+          'time': '12:30–1:30 PM',
+          'icon': '🍽️',
+          'items':
+              '2 multigrain rotis or brown rice + home-style grilled fish/chicken curry + leafy greens + buttermilk',
+          'tip': 'Pair lean protein with high-fiber veggies.',
+        },
+        {
+          'slot': 'Evening Snack',
+          'time': '4:30 PM',
+          'icon': '🍵',
+          'items': 'Green or spearmint tea + roasted makhana or sprout chaat',
+          'tip': 'Light, high-fiber snack prevents overeating at night.',
+        },
+        {
+          'slot': 'Dinner',
+          'time': '7:30 PM',
+          'icon': '🌙',
+          'items':
+              'Clear chicken/vegetable soup + sautéed veggies + 1–2 phulkas or grilled paneer/fish',
+          'tip': 'Keep dinner light for better sleep quality.',
+        },
+      ];
+    }
+
+    // Vegetarian
+    return [
+      {
+        'slot': 'Breakfast',
+        'time': '7:30–8:30 AM',
+        'icon': '🌅',
+        'items':
+            '2 Moong dal chillas / Poha with sprouts & peanuts / 2 Idlis with thick vegetable sambar',
+        'tip': pcosNote,
+      },
+      {
+        'slot': 'Morning Snack',
+        'time': '10:30 AM',
+        'icon': '🍎',
+        'items': '5 soaked almonds, 2 walnuts + 1 bowl papaya or berries',
+        'tip': 'Great mid-morning nourishment without sugar spikes.',
+      },
+      {
+        'slot': 'Lunch',
+        'time': '12:30–1:30 PM',
+        'icon': '🍽️',
+        'items':
+            '2 phulkas or hand-pounded/brown rice + rajma/dal + methi or palak sabzi + curd/buttermilk + salad',
+        'tip': 'Probiotic curd & fiber-rich greens aid gut health.',
+      },
+      {
+        'slot': 'Evening Snack',
+        'time': '4:30 PM',
+        'icon': '🍵',
+        'items': 'Spearmint or cinnamon herbal tea + roasted makhana / chana sundal',
+        'tip': 'Traditional Indian snacks packed with protein and crunch.',
+      },
+      {
+        'slot': 'Dinner',
+        'time': '7:30 PM',
+        'icon': '🌙',
+        'items':
+            'Paneer bhurji with 1–2 multigrain rotis OR vegetable dalia/millet khichdi + cucumber raita',
+        'tip': 'Light, warm dinner 2 hours before bedtime.',
+      },
+    ];
+  }
+
+  Widget _buildAllMealPlansTab(BuildContext context) {
     return ListView.builder(
       padding: const EdgeInsets.all(16),
       itemCount: FoodData.mealPlans.length,
       itemBuilder: (context, index) {
         final plan = FoodData.mealPlans[index];
-        return _MealPlanCard(plan: plan);
-      },
-    );
-  }
-}
-
-class _MealPlanCard extends StatefulWidget {
-  final MealPlan plan;
-  const _MealPlanCard({required this.plan});
-
-  @override
-  State<_MealPlanCard> createState() => _MealPlanCardState();
-}
-
-class _MealPlanCardState extends State<_MealPlanCard> {
-  bool _isExpanded = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return GlowCard(
-      margin: const EdgeInsets.only(bottom: 12),
-      onTap: () => setState(() => _isExpanded = !_isExpanded),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header
-          Row(
-            children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: AppColors.mintLight,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  Icons.restaurant_rounded,
-                  color: AppColors.mint,
-                  size: 22,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  widget.plan.title,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textDark,
-                  ),
-                ),
-              ),
-              AnimatedRotation(
-                turns: _isExpanded ? 0.5 : 0,
-                duration: const Duration(milliseconds: 200),
-                child: const Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  color: AppColors.textLight,
-                ),
-              ),
-            ],
-          ),
-
-          // Expandable meal list
-          AnimatedCrossFade(
-            firstChild: const SizedBox.shrink(),
-            secondChild: Padding(
-              padding: const EdgeInsets.only(top: 16),
-              child: Column(
-                children: widget.plan.meals.map((meal) {
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: AppColors.background,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Meal time header
-                        Row(
-                          children: [
-                            Text(meal.icon, style: const TextStyle(fontSize: 18)),
-                            const SizedBox(width: 8),
-                            Text(
-                              meal.time,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.lavender,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        // Food items
-                        ...meal.items.map((item) => Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 2),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text('• ',
-                                      style: TextStyle(
-                                          color: AppColors.mint, fontSize: 14)),
-                                  Expanded(
-                                    child: Text(
-                                      item,
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        color: AppColors.textDark,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            )),
-                        const SizedBox(height: 8),
-                        // Tip
-                        Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: AppColors.peachLight,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Row(
-                            children: [
-                              const Text('💡 ',
-                                  style: TextStyle(fontSize: 14)),
-                              Expanded(
-                                child: Text(
-                                  meal.tip,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: AppColors.textMedium,
-                                    fontStyle: FontStyle.italic,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
-            crossFadeState: _isExpanded
-                ? CrossFadeState.showSecond
-                : CrossFadeState.showFirst,
-            duration: const Duration(milliseconds: 300),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Tab showing foods that help with PCOD/PCOS
-class _GoodFoodsTab extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: FoodData.helpfulFoods.length,
-      itemBuilder: (context, index) {
-        final category = FoodData.helpfulFoods[index];
         return GlowCard(
           margin: const EdgeInsets.only(bottom: 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Category header
-              Row(
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: Color(category.color).withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Center(
-                      child: Text(category.icon,
-                          style: const TextStyle(fontSize: 18)),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Text(
-                    category.title,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textDark,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              // Food items
-              ...category.items.map((item) => Container(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Color(category.color).withValues(alpha: 0.06),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      children: [
-                        Text(item.emoji,
-                            style: const TextStyle(fontSize: 22)),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                item.name,
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.textDark,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                item.benefit,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.textMedium,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  )),
-            ],
+          child: ExpansionTile(
+            title: Text(plan.title,
+                style: const TextStyle(fontWeight: FontWeight.w700)),
+            children: plan.meals
+                .map((m) => ListTile(
+                      leading: Text(m.icon, style: const TextStyle(fontSize: 20)),
+                      title: Text(m.time,
+                          style: const TextStyle(
+                              fontSize: 13.5, fontWeight: FontWeight.w600)),
+                      subtitle: Text('${m.items.join(", ")}\n💡 ${m.tip}'),
+                    ))
+                .toList(),
           ),
         );
       },
     );
   }
-}
 
-/// Tab showing foods to avoid for PCOD/PCOS
-class _AvoidFoodsTab extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildGoodAndAvoidTab(BuildContext context) {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        GlowCard(
-          backgroundColor: AppColors.coralLight,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Row(
-                children: [
-                  Icon(Icons.info_outline_rounded,
-                      color: AppColors.coral, size: 20),
-                  SizedBox(width: 8),
-                  Text(
-                    'Foods to Limit or Avoid',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textDark,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'These foods can worsen PCOD/PCOS symptoms. Try to reduce them — you don\'t need to eliminate everything at once! Small changes are still progress. 🤗',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: AppColors.textMedium,
-                  height: 1.5,
-                ),
-              ),
-            ],
-          ),
+        const SectionHeader(
+          title: 'Supportive Foods',
+          icon: Icons.check_circle_outline_rounded,
         ),
-        const SizedBox(height: 8),
-        ...FoodData.foodsToAvoid.map((item) => GlowCard(
-              margin: const EdgeInsets.only(bottom: 8),
-              child: Row(
+        ...FoodData.helpfulFoods.map((cat) => GlowCard(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: AppColors.coral.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Center(
-                      child:
-                          Text(item.emoji, style: const TextStyle(fontSize: 22)),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          item.name,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textDark,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          item.benefit,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: AppColors.textMedium,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  Text('${cat.icon} ${cat.title}',
+                      style: const TextStyle(
+                          fontSize: 15, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 6),
+                  ...cat.items.map((i) => Text('${i.emoji} ${i.name} — ${i.benefit}',
+                      style: const TextStyle(fontSize: 12.5, height: 1.4))),
                 ],
               ),
             )),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
+        const SectionHeader(
+          title: 'Foods to Limit',
+          icon: Icons.remove_circle_outline_rounded,
+        ),
+        ...FoodData.foodsToAvoid.map((f) => GlowCard(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Text(f.emoji, style: const TextStyle(fontSize: 22)),
+                title: Text(f.name,
+                    style: const TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Text(f.benefit),
+              ),
+            )),
       ],
     );
   }

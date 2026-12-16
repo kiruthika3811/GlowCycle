@@ -140,15 +140,18 @@ class SectionHeader extends StatelessWidget {
             Icon(icon, color: AppColors.lavender, size: 22),
             const SizedBox(width: 8),
           ],
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-              color: onSurface,
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: onSurface,
+              ),
             ),
           ),
-          const Spacer(),
           if (actionText != null)
             TextButton(
               onPressed: onAction,

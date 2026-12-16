@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 /// Represents a daily water intake entry
 class WaterEntry {
   final DateTime date;
@@ -18,16 +16,16 @@ class WaterEntry {
   bool get goalMet => glassesConsumed >= goalGlasses;
 
   Map<String, dynamic> toJson() => {
-    'date': date.toIso8601String(),
-    'glassesConsumed': glassesConsumed,
-    'goalGlasses': goalGlasses,
-  };
+        'date': date.toIso8601String(),
+        'glassesConsumed': glassesConsumed,
+        'goalGlasses': goalGlasses,
+      };
 
   factory WaterEntry.fromJson(Map<String, dynamic> json) => WaterEntry(
-    date: DateTime.parse(json['date']),
-    glassesConsumed: json['glassesConsumed'] ?? 0,
-    goalGlasses: json['goalGlasses'] ?? 8,
-  );
+        date: DateTime.parse(json['date']),
+        glassesConsumed: json['glassesConsumed'] ?? 0,
+        goalGlasses: json['goalGlasses'] ?? 8,
+      );
 }
 
 /// Represents a weight tracking entry
@@ -40,61 +38,80 @@ class WeightEntry {
     required this.weight,
   });
 
-  /// Calculate BMI given height in cm
   double bmi(double heightCm) =>
       weight / ((heightCm / 100) * (heightCm / 100));
 
   Map<String, dynamic> toJson() => {
-    'date': date.toIso8601String(),
-    'weight': weight,
-  };
+        'date': date.toIso8601String(),
+        'weight': weight,
+      };
 
   factory WeightEntry.fromJson(Map<String, dynamic> json) => WeightEntry(
-    date: DateTime.parse(json['date']),
-    weight: (json['weight'] ?? 0).toDouble(),
-  );
+        date: DateTime.parse(json['date']),
+        weight: (json['weight'] ?? 0).toDouble(),
+      );
 }
 
-/// Represents a menstrual period entry
+/// Represents a menstrual period entry with start/end dates & symptom tags
 class PeriodEntry {
   final DateTime startDate;
+  final DateTime? endDate;
   final int cycleLength;
+  final int flowIntensity; // 1=Light, 2=Medium, 3=Heavy
+  final List<String> symptomTags;
   final String? symptoms;
   final String? mood;
 
   PeriodEntry({
     required this.startDate,
+    this.endDate,
     this.cycleLength = 28,
+    this.flowIntensity = 2,
+    this.symptomTags = const [],
     this.symptoms,
     this.mood,
   });
 
+  /// Effective end date (recorded or estimated 5-day duration)
+  DateTime get effectiveEndDate =>
+      endDate ?? startDate.add(const Duration(days: 4));
+
+  int get periodDurationDays =>
+      effectiveEndDate.difference(startDate).inDays + 1;
+
   /// Predicted end date based on average 5-day period
-  DateTime get predictedEndDate => startDate.add(const Duration(days: 5));
+  DateTime get predictedEndDate => startDate.add(const Duration(days: 4));
 
   /// Predicted next period start date
   DateTime get predictedNextStart =>
       startDate.add(Duration(days: cycleLength));
 
   Map<String, dynamic> toJson() => {
-    'startDate': startDate.toIso8601String(),
-    'cycleLength': cycleLength,
-    'symptoms': symptoms,
-    'mood': mood,
-  };
+        'startDate': startDate.toIso8601String(),
+        'endDate': endDate?.toIso8601String(),
+        'cycleLength': cycleLength,
+        'flowIntensity': flowIntensity,
+        'symptomTags': symptomTags,
+        'symptoms': symptoms,
+        'mood': mood,
+      };
 
   factory PeriodEntry.fromJson(Map<String, dynamic> json) => PeriodEntry(
-    startDate: DateTime.parse(json['startDate']),
-    cycleLength: json['cycleLength'] ?? 28,
-    symptoms: json['symptoms'],
-    mood: json['mood'],
-  );
+        startDate: DateTime.parse(json['startDate']),
+        endDate:
+            json['endDate'] != null ? DateTime.parse(json['endDate']) : null,
+        cycleLength: json['cycleLength'] ?? 28,
+        flowIntensity: json['flowIntensity'] ?? 2,
+        symptomTags: List<String>.from(json['symptomTags'] ?? []),
+        symptoms: json['symptoms'],
+        mood: json['mood'],
+      );
 }
 
 /// Represents a mood/symptom diary entry
 class MoodEntry {
   final DateTime date;
-  final String mood; // emoji + label like '😊 Happy'
+  final String mood;
   final int energyLevel; // 1-5
   final List<String> symptoms;
   final String? note;
@@ -108,53 +125,106 @@ class MoodEntry {
   });
 
   Map<String, dynamic> toJson() => {
-    'date': date.toIso8601String(),
-    'mood': mood,
-    'energyLevel': energyLevel,
-    'symptoms': symptoms,
-    'note': note,
-  };
+        'date': date.toIso8601String(),
+        'mood': mood,
+        'energyLevel': energyLevel,
+        'symptoms': symptoms,
+        'note': note,
+      };
 
   factory MoodEntry.fromJson(Map<String, dynamic> json) => MoodEntry(
-    date: DateTime.parse(json['date']),
-    mood: json['mood'] ?? '😊 Happy',
-    energyLevel: json['energyLevel'] ?? 3,
-    symptoms: List<String>.from(json['symptoms'] ?? []),
-    note: json['note'],
-  );
+        date: DateTime.parse(json['date']),
+        mood: json['mood'] ?? '😊 Happy',
+        energyLevel: json['energyLevel'] ?? 3,
+        symptoms: List<String>.from(json['symptoms'] ?? []),
+        note: json['note'],
+      );
 }
 
-/// Available moods for selection
+/// Daily sleep log entry
+class SleepEntry {
+  final DateTime date;
+  final double hours;
+
+  SleepEntry({required this.date, required this.hours});
+
+  Map<String, dynamic> toJson() => {
+        'date': date.toIso8601String(),
+        'hours': hours,
+      };
+
+  factory SleepEntry.fromJson(Map<String, dynamic> json) => SleepEntry(
+        date: DateTime.parse(json['date']),
+        hours: (json['hours'] ?? 7.5).toDouble(),
+      );
+}
+
+/// Completed workout log entry
+class WorkoutLog {
+  final DateTime date;
+  final String title;
+  final String category; // 'yoga', 'exercise', 'walk', 'routine'
+  final int durationMinutes;
+
+  WorkoutLog({
+    required this.date,
+    required this.title,
+    required this.category,
+    this.durationMinutes = 15,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'date': date.toIso8601String(),
+        'title': title,
+        'category': category,
+        'durationMinutes': durationMinutes,
+      };
+
+  factory WorkoutLog.fromJson(Map<String, dynamic> json) => WorkoutLog(
+        date: DateTime.parse(json['date']),
+        title: json['title'] ?? '',
+        category: json['category'] ?? 'exercise',
+        durationMinutes: json['durationMinutes'] ?? 15,
+      );
+}
+
+/// Available moods and symptoms for selection
 class MoodOptions {
   static const List<String> moods = [
     '😊 Happy',
-    '😌 Calm',
-    '😐 Neutral',
     '😢 Sad',
+    '😣 Stress',
+    '😴 Tiredness',
+    '😰 Anxiety',
+    '😌 Calm',
     '😤 Irritable',
-    '😴 Tired',
-    '🤢 Nauseous',
-    '😰 Anxious',
     '🥰 Grateful',
     '💪 Energetic',
   ];
 
   static const List<String> symptoms = [
-    'Cramps',
+    'Period cramps',
     'Headache',
+    'Acne',
     'Bloating',
     'Back pain',
-    'Acne',
     'Fatigue',
     'Mood swings',
     'Breast tenderness',
     'Cravings',
     'Insomnia',
+    'Hair fall',
     'Nausea',
-    'Dizziness',
-    'Hot flashes',
-    'Hair loss',
-    'Weight change',
+  ];
+
+  static const List<String> periodSymptoms = [
+    'Cramps',
+    'Mood changes',
+    'Acne',
+    'Bloating',
+    'Headache',
+    'Fatigue',
+    'Back pain',
   ];
 
   static String moodEmoji(String mood) {

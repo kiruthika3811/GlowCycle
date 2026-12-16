@@ -2,10 +2,12 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/health_data.dart';
+import '../services/auth_service.dart';
 
-/// Provider for mood and symptom tracking.
-/// Stores entries locally using SharedPreferences.
+/// Provider for mood and symptom tracking (user-scoped)
+/// with weekly and monthly history analytics.
 class MoodProvider extends ChangeNotifier {
+  String _userId = 'guest';
   List<MoodEntry> _entries = [];
   bool _isLoading = true;
 
@@ -16,7 +18,12 @@ class MoodProvider extends ChangeNotifier {
   List<MoodEntry> get entries => List.unmodifiable(_entries);
   bool get isLoading => _isLoading;
 
-  /// Today's mood entry if it exists
+  Future<void> bindUser(String uid) async {
+    if (_userId == uid) return;
+    _userId = uid;
+    await loadEntries();
+  }
+
   MoodEntry? get todayEntry {
     final now = DateTime.now();
     try {
@@ -31,20 +38,45 @@ class MoodProvider extends ChangeNotifier {
     }
   }
 
-  /// Whether user has logged mood today
   bool get hasLoggedToday => todayEntry != null;
 
-  /// Get recent entries (last N days)
   List<MoodEntry> getRecentEntries(int count) {
     final sorted = List<MoodEntry>.from(_entries)
       ..sort((a, b) => b.date.compareTo(a.date));
     return sorted.take(count).toList();
   }
 
-  /// Most common mood over recent entries
+  /// Entries logged within the last N days
+  List<MoodEntry> getEntriesInDays(int days) {
+    final cutoff = DateTime.now().subtract(Duration(days: days));
+    return _entries.where((e) => e.date.isAfter(cutoff)).toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
+  }
+
+  /// Mood frequency map over the last N days
+  Map<String, int> getMoodFrequency(int days) {
+    final map = <String, int>{};
+    for (final entry in getEntriesInDays(days)) {
+      map[entry.mood] = (map[entry.mood] ?? 0) + 1;
+    }
+    return map;
+  }
+
+  /// Symptom frequency map over the last N days
+  Map<String, int> getSymptomFrequency(int days) {
+    final map = <String, int>{};
+    for (final entry in getEntriesInDays(days)) {
+      for (final s in entry.symptoms) {
+        map[s] = (map[s] ?? 0) + 1;
+      }
+    }
+    final sorted = map.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    return Map.fromEntries(sorted);
+  }
+
   String? get mostCommonMood {
-    if (_entries.isEmpty) return null;
-    final recent = getRecentEntries(7);
+    final recent = getEntriesInDays(7);
     if (recent.isEmpty) return null;
     final moodCount = <String, int>{};
     for (final entry in recent) {
@@ -53,98 +85,85 @@ class MoodProvider extends ChangeNotifier {
     return moodCount.entries.reduce((a, b) => a.value >= b.value ? a : b).key;
   }
 
-  /// Average energy level over recent entries
   double get averageEnergy {
-    if (_entries.isEmpty) return 3.0;
-    final recent = getRecentEntries(7);
+    final recent = getEntriesInDays(7);
     if (recent.isEmpty) return 3.0;
     final total = recent.fold<int>(0, (sum, e) => sum + e.energyLevel);
     return total / recent.length;
   }
 
-  /// Most common symptoms over recent entries
   List<String> get topSymptoms {
-    if (_entries.isEmpty) return [];
-    final recent = getRecentEntries(14);
-    final symptomCount = <String, int>{};
-    for (final entry in recent) {
-      for (final symptom in entry.symptoms) {
-        symptomCount[symptom] = (symptomCount[symptom] ?? 0) + 1;
-      }
-    }
-    final sorted = symptomCount.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-    return sorted.take(5).map((e) => e.key).toList();
+    final freq = getSymptomFrequency(30);
+    return freq.keys.take(5).toList();
   }
 
-  /// Get a supportive message based on today's mood
   String get supportMessage {
     final today = todayEntry;
     if (today == null) {
-      return 'How are you feeling today? Log your mood to get personalized support! 💕';
+      return 'How are you feeling today? Log your mood & symptoms to track weekly patterns 💕';
     }
-    switch (today.mood) {
-      case '😊 Happy':
-        return 'So glad you\'re feeling happy! Keep spreading that joy! ✨';
-      case '😌 Calm':
-        return 'Inner peace is a superpower. Enjoy this calmness! 🧘';
-      case '😐 Neutral':
-        return 'A quiet day is also a good day. Be kind to yourself! 🌿';
-      case '😢 Sad':
-        return 'It\'s okay to feel sad. Tomorrow brings new light. You\'re not alone. 💕';
-      case '😤 Irritable':
-        return 'Take a deep breath. This feeling will pass. Try some gentle stretching! 🌸';
-      case '😴 Tired':
-        return 'Your body needs rest — and that\'s okay! Prioritize sleep tonight. 🌙';
-      case '🤢 Nauseous':
-        return 'Ginger tea or plain crackers might help. Take it easy today! 🫚';
-      case '😰 Anxious':
-        return 'Try 5 slow deep breaths. In for 4, hold for 4, out for 6. You\'ve got this! 🌬️';
-      case '🥰 Grateful':
-        return 'Gratitude is the most beautiful emotion! You\'re glowing! 🌟';
-      case '💪 Energetic':
-        return 'What a great day to crush your goals! Channel that energy! 🔥';
-      default:
-        return 'Whatever you\'re feeling, it\'s valid. You\'re doing great! 💜';
+    if (today.mood.contains('Happy')) {
+      return 'So glad you\'re feeling happy! Keep spreading that positive energy ✨';
     }
+    if (today.mood.contains('Calm')) {
+      return 'Inner peace is a superpower. Enjoy this calmness 🧘';
+    }
+    if (today.mood.contains('Sad')) {
+      return 'It\'s okay to feel sad. Be gentle with yourself — you are not alone 💕';
+    }
+    if (today.mood.contains('Stress') || today.mood.contains('Irritable')) {
+      return 'Take 5 slow deep breaths and try a gentle stretch to ease tension 🌸';
+    }
+    if (today.mood.contains('Tired')) {
+      return 'Your body needs rest — prioritize hydration and good sleep tonight 🌙';
+    }
+    if (today.mood.contains('Anxious')) {
+      return 'Inhale for 4 seconds, hold for 4, exhale for 6. You\'ve got this 🌬️';
+    }
+    if (today.mood.contains('Grateful')) {
+      return 'Gratitude brings calm and joy. You\'re glowing! 🌟';
+    }
+    if (today.mood.contains('Energetic')) {
+      return 'Great energy today! Channel it into movement or self-care 💪';
+    }
+    return 'Whatever you\'re feeling, it\'s valid. Take care of yourself today 💜';
   }
 
-  // ---- Persistence ----
-
-  /// Load entries from local storage
   Future<void> loadEntries() async {
     _isLoading = true;
-    notifyListeners();
-
     try {
       final prefs = await SharedPreferences.getInstance();
-      final jsonStr = prefs.getString('mood_entries');
+      final jsonStr =
+          prefs.getString(AuthService.scopedKey(_userId, 'mood_entries'));
       if (jsonStr != null) {
         final List<dynamic> jsonList = jsonDecode(jsonStr);
         _entries = jsonList.map((j) => MoodEntry.fromJson(j)).toList();
+      } else {
+        _entries = [];
       }
     } catch (e) {
       debugPrint('Error loading mood entries: $e');
+      _entries = [];
+    } finally {
+      _isLoading = false;
+      notifyListeners();
     }
-
-    _isLoading = false;
-    notifyListeners();
   }
 
-  /// Save entries to local storage
   Future<void> _saveEntries() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final jsonStr = jsonEncode(_entries.map((e) => e.toJson()).toList());
-      await prefs.setString('mood_entries', jsonStr);
+      await prefs.setString(
+        AuthService.scopedKey(_userId, 'mood_entries'),
+        jsonStr,
+      );
     } catch (e) {
       debugPrint('Error saving mood entries: $e');
     }
   }
 
-  /// Add or update today's mood entry
   Future<void> logMood(MoodEntry entry) async {
-    // Remove existing entry for today if any
     final now = DateTime.now();
     _entries.removeWhere(
       (e) =>
@@ -157,7 +176,6 @@ class MoodProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Remove a mood entry
   Future<void> removeEntry(int index) async {
     if (index >= 0 && index < _entries.length) {
       _entries.removeAt(index);

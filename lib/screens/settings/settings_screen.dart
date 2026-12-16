@@ -1,69 +1,75 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../constants/app_constants.dart';
+import '../../providers/food_scan_provider.dart';
+import '../../providers/locale_provider.dart';
+import '../../providers/mood_provider.dart';
+import '../../providers/notification_provider.dart';
+import '../../providers/period_provider.dart';
+import '../../providers/step_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../../providers/user_provider.dart';
+import '../../providers/water_provider.dart';
+import '../../providers/weight_provider.dart';
+import '../../providers/wellness_provider.dart';
+import '../../services/report_service.dart';
 import '../../widgets/shared_widgets.dart';
 
-/// Settings screen with profile editing, notification toggles,
-/// dark/light mode toggle, and app disclaimer.
-class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key});
+/// Tab 5: Profile & Settings — Edit Profile, Smart Notification System
+/// with custom timings & personal reminders, Tamil/English language toggle,
+/// Dark/Light mode, Privacy PIN lock, Health Report export, Logout & Deletion.
+class SettingsScreen extends StatelessWidget {
+  final bool embeddedInTab;
 
-  @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
-}
-
-class _SettingsScreenState extends State<SettingsScreen> {
-  bool _waterReminder = true;
-  bool _healthTipNotification = true;
-  bool _periodReminder = true;
+  const SettingsScreen({super.key, this.embeddedInTab = false});
 
   @override
   Widget build(BuildContext context) {
-    final userProvider = context.watch<UserProvider>();
-    final profile = userProvider.profile;
+    final l10n = context.watch<LocaleProvider>();
+    final userProv = context.watch<UserProvider>();
+    final notifProv = context.watch<NotificationProvider>();
+    final themeProv = context.watch<ThemeProvider>();
+    final profile = userProv.profile;
+    final cs = Theme.of(context).colorScheme;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Settings ⚙️'),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_rounded),
-          onPressed: () => Navigator.pop(context),
-        ),
+        title: Text('${l10n.t('profile_settings')} ⚙️'),
+        automaticallyImplyLeading: !embeddedInTab,
+        leading: embeddedInTab
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.arrow_back_ios_rounded),
+                onPressed: () => Navigator.pop(context),
+              ),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Profile card
+            // Profile Summary Card
             if (profile != null)
               GlowCard(
                 gradient: AppColors.sunsetGradient,
                 child: Row(
                   children: [
-                    Container(
-                      width: 56,
-                      height: 56,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Center(
-                        child: Text(
-                          profile.name.isNotEmpty
-                              ? profile.name[0].toUpperCase()
-                              : '?',
-                          style: const TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white,
-                          ),
+                    CircleAvatar(
+                      radius: 28,
+                      backgroundColor: Colors.white.withValues(alpha: 0.25),
+                      child: Text(
+                        profile.name.isNotEmpty
+                            ? profile.name[0].toUpperCase()
+                            : 'G',
+                        style: const TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
                         ),
                       ),
                     ),
-                    const SizedBox(width: 16),
+                    const SizedBox(width: 14),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -72,274 +78,363 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             profile.name,
                             style: const TextStyle(
                               fontSize: 18,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w700,
                               color: Colors.white,
                             ),
                           ),
-                          const SizedBox(height: 4),
                           Text(
-                            'Age: ${profile.age} • ${profile.height.toStringAsFixed(0)} cm • ${profile.weight.toStringAsFixed(1)} kg',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: Colors.white.withValues(alpha: 0.8),
-                            ),
+                            'Age ${profile.age} • ${profile.normalizedDiet} • ${profile.activityLevel} activity',
+                            style: const TextStyle(
+                                fontSize: 12.5, color: Colors.white70),
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${profile.cycleRegularity} cycle • ${profile.healthProblems.isNotEmpty ? profile.healthProblems.take(2).join(", ") : "No concerns"} • ${profile.dietPreference}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.white.withValues(alpha: 0.7),
+                          if (profile.height != null && profile.weight != null)
+                            Text(
+                              '${profile.height!.toStringAsFixed(0)} cm • ${profile.weight!.toStringAsFixed(1)} kg (BMI ${profile.bmi!.toStringAsFixed(1)})',
+                              style: const TextStyle(
+                                  fontSize: 12, color: Colors.white70),
                             ),
-                          ),
                         ],
                       ),
                     ),
                   ],
                 ),
               ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
 
-            // Edit profile button
-            GlowCard(
-              onTap: () => Navigator.pushNamed(context, '/profile-setup'),
-              child: Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: AppColors.lavenderLight,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(Icons.edit_rounded,
-                        color: AppColors.lavender, size: 20),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Text(
-                      'Edit Profile',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: Theme.of(context).colorScheme.onSurface,
-                      ),
+            // Edit Profile & Download Report row
+            Row(
+              children: [
+                Expanded(
+                  child: GlowCard(
+                    onTap: () => Navigator.pushNamed(context, '/profile-setup'),
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      children: [
+                        const Icon(Icons.edit_rounded,
+                            color: AppColors.lavenderDark),
+                        const SizedBox(height: 6),
+                        Text(
+                          l10n.t('edit_profile'),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                              fontSize: 12.5, fontWeight: FontWeight.w600),
+                        ),
+                      ],
                     ),
                   ),
-                  Icon(Icons.chevron_right_rounded,
-                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.4)),
-                ],
-              ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: GlowCard(
+                    onTap: () => _exportReport(context),
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      children: [
+                        const Icon(Icons.download_rounded,
+                            color: AppColors.mintDark),
+                        const SizedBox(height: 6),
+                        Text(
+                          l10n.t('export_report'),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                              fontSize: 12.5, fontWeight: FontWeight.w600),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 20),
 
-            // Notifications section
-            const SectionHeader(
-              title: 'Notifications',
-              icon: Icons.notifications_outlined,
+            // Smart Notification System
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: SectionHeader(
+                    title: l10n.t('smart_notifications'),
+                    icon: Icons.notifications_active_outlined,
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: () async {
+                    await notifProv.sendTestNotification();
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Test notification sent! 🔔'),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.send_rounded, size: 16),
+                  label: const Text('Test'),
+                ),
+              ],
             ),
             GlowCard(
               child: Column(
                 children: [
-                  _NotificationToggle(
-                    title: 'Water Reminder',
-                    subtitle: 'Get hourly reminders to drink water',
-                    icon: Icons.water_drop_outlined,
-                    color: AppColors.skyBlue,
-                    value: _waterReminder,
-                    onChanged: (v) => setState(() => _waterReminder = v),
+                  // Water interval notification
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Text('💧', style: TextStyle(fontSize: 22)),
+                    title: const Text('Water Intake Reminders',
+                        style: TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.w600)),
+                    subtitle: Text(
+                        'Every ${notifProv.waterIntervalHours} hour(s)'),
+                    trailing: Switch(
+                      value: notifProv.waterEnabled,
+                      onChanged: (v) =>
+                          notifProv.setWaterReminder(enabled: v),
+                    ),
                   ),
+                  if (notifProv.waterEnabled)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Wrap(
+                        spacing: 8,
+                        children: [1, 2, 3, 4].map((h) {
+                          return ChoiceChip(
+                            label: Text('${h}h'),
+                            selected: notifProv.waterIntervalHours == h,
+                            onSelected: (_) =>
+                                notifProv.setWaterReminder(intervalHours: h),
+                          );
+                        }).toList(),
+                      ),
+                    ),
                   const Divider(height: 1),
-                  _NotificationToggle(
-                    title: 'Daily Health Tip',
-                    subtitle: 'Receive a wellness tip each morning',
-                    icon: Icons.lightbulb_outline_rounded,
-                    color: AppColors.mint,
-                    value: _healthTipNotification,
-                    onChanged: (v) =>
-                        setState(() => _healthTipNotification = v),
+                  ...notifProv.reminders.map((r) => Column(
+                        children: [
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Text(r.emoji,
+                                style: const TextStyle(fontSize: 20)),
+                            title: Text(r.title,
+                                style: const TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600)),
+                            subtitle: InkWell(
+                              onTap: () async {
+                                final picked = await showTimePicker(
+                                  context: context,
+                                  initialTime: r.time,
+                                );
+                                if (picked != null) {
+                                  await notifProv.updateReminder(r.key,
+                                      time: picked);
+                                }
+                              },
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.access_time_rounded,
+                                      size: 13, color: AppColors.lavenderDark),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    '${r.time.format(context)} (tap to change)',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.lavenderDark,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            trailing: Switch(
+                              value: r.enabled,
+                              onChanged: (v) =>
+                                  notifProv.updateReminder(r.key, enabled: v),
+                            ),
+                          ),
+                          const Divider(height: 1),
+                        ],
+                      )),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+
+            // Personal Reminders
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: SectionHeader(
+                    title: l10n.t('personal_reminders'),
+                    icon: Icons.alarm_add_rounded,
                   ),
-                  const Divider(height: 1),
-                  _NotificationToggle(
-                    title: 'Period Reminder',
-                    subtitle: 'Get notified before your predicted period',
-                    icon: Icons.calendar_month_outlined,
-                    color: AppColors.pink,
-                    value: _periodReminder,
-                    onChanged: (v) => setState(() => _periodReminder = v),
+                ),
+                TextButton.icon(
+                  onPressed: () => _showAddPersonalReminder(context, notifProv),
+                  icon: const Icon(Icons.add_rounded, size: 18),
+                  label: const Text('Add'),
+                ),
+              ],
+            ),
+            GlowCard(
+              child: notifProv.personalReminders.isEmpty
+                  ? const Text(
+                      'Add your own custom reminders (e.g., iron supplement, evening walk, journal).',
+                      style:
+                          TextStyle(fontSize: 12.5, color: AppColors.textLight),
+                    )
+                  : Column(
+                      children: notifProv.personalReminders
+                          .asMap()
+                          .entries
+                          .map((entry) {
+                        final i = entry.key;
+                        final r = entry.value;
+                        return ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.alarm_rounded,
+                              color: AppColors.pink),
+                          title: Text(r.title,
+                              style: const TextStyle(
+                                  fontSize: 13.5, fontWeight: FontWeight.w600)),
+                          subtitle: Text(r.time.format(context)),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Switch(
+                                value: r.enabled,
+                                onChanged: (v) =>
+                                    notifProv.togglePersonalReminder(i, v),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.delete_outline_rounded,
+                                    color: AppColors.coral, size: 18),
+                                onPressed: () =>
+                                    notifProv.removePersonalReminder(i),
+                              ),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+                    ),
+            ),
+            const SizedBox(height: 18),
+
+            // Language (English & Tamil)
+            SectionHeader(
+              title: l10n.t('language'),
+              icon: Icons.translate_rounded,
+            ),
+            GlowCard(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: ChoiceChip(
+                      label: const Center(child: Text('English')),
+                      selected: !l10n.isTamil,
+                      selectedColor: AppColors.lavenderLight,
+                      onSelected: (_) => l10n.setLanguage('en'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ChoiceChip(
+                      label: const Center(child: Text('தமிழ் (Tamil)')),
+                      selected: l10n.isTamil,
+                      selectedColor: AppColors.pinkLight,
+                      onSelected: (_) => l10n.setLanguage('ta'),
+                    ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
 
-            // Appearance / Theme section
-            const SectionHeader(
-              title: 'Appearance',
+            // Appearance (Light / System / Dark)
+            SectionHeader(
+              title: l10n.t('appearance'),
               icon: Icons.palette_outlined,
             ),
             GlowCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: AppColors.peachLight,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Icon(Icons.brightness_6_rounded,
-                            color: AppColors.peach, size: 20),
-                      ),
-                      const SizedBox(width: 14),
-                      const Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Theme Mode',
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            Text(
-                              'Choose your preferred display style',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: AppColors.textLight,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Consumer<ThemeProvider>(
-                    builder: (context, themeProvider, _) =>
-                        _ThemeModeSelector(themeProvider: themeProvider),
-                  ),
+              child: SegmentedButton<ThemeMode>(
+                segments: const [
+                  ButtonSegment(
+                      value: ThemeMode.light,
+                      icon: Icon(Icons.light_mode_rounded),
+                      label: Text('Light')),
+                  ButtonSegment(
+                      value: ThemeMode.system,
+                      icon: Icon(Icons.brightness_auto_rounded),
+                      label: Text('System')),
+                  ButtonSegment(
+                      value: ThemeMode.dark,
+                      icon: Icon(Icons.dark_mode_rounded),
+                      label: Text('Dark')),
                 ],
+                selected: {themeProv.themeMode},
+                onSelectionChanged: (s) => themeProv.setThemeMode(s.first),
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
 
-            // About section
-            const SectionHeader(
-              title: 'About',
-              icon: Icons.info_outline_rounded,
+            // Privacy & Security
+            SectionHeader(
+              title: l10n.t('privacy_security'),
+              icon: Icons.security_rounded,
             ),
-
-            // App info
             GlowCard(
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          gradient: AppColors.sunsetGradient,
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: const Icon(
-                          Icons.favorite_rounded,
-                          color: Colors.white,
-                          size: 24,
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            AppStrings.appName,
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
-                              color: Theme.of(context).colorScheme.onSurface,
-                            ),
-                          ),
-                          Text(
-                            'Version 1.0.0',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    AppStrings.tagline,
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.65),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.pin_outlined,
+                        color: AppColors.lavenderDark),
+                    title: Text(userProv.hasAppPin
+                        ? 'App Privacy PIN is Enabled'
+                        : 'Set 4-Digit App Lock PIN'),
+                    subtitle: const Text(
+                        'Protect sensitive cycle & health records when opening the app'),
+                    trailing: TextButton(
+                      onPressed: () => _showPinDialog(context, userProv),
+                      child: Text(userProv.hasAppPin ? 'Change / Off' : 'Set PIN'),
                     ),
                   ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // Disclaimer
-            GlowCard(
-              backgroundColor: Theme.of(context).brightness == Brightness.dark
-                  ? AppColors.coral.withValues(alpha: 0.10)
-                  : AppColors.coralLight,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.warning_amber_rounded,
-                          color: AppColors.coral, size: 20),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Disclaimer',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: Theme.of(context).colorScheme.onSurface,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    AppStrings.disclaimer,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.65),
-                      height: 1.5,
+                  const Divider(),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.logout_rounded,
+                        color: AppColors.lavenderDark),
+                    title: Text(l10n.t('logout')),
+                    subtitle: Text(
+                      'Signed in as ${userProv.account?.identifier ?? "local user"}',
+                      style: TextStyle(
+                          fontSize: 12,
+                          color: cs.onSurface.withValues(alpha: 0.6)),
                     ),
+                    onTap: () async {
+                      await userProv.logout();
+                      if (context.mounted) {
+                        Navigator.pushNamedAndRemoveUntil(
+                            context, '/auth', (_) => false);
+                      }
+                    },
+                  ),
+                  const Divider(),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.delete_forever_rounded,
+                        color: AppColors.coral),
+                    title: Text(
+                      l10n.t('delete_account'),
+                      style: const TextStyle(
+                          color: AppColors.coral, fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: const Text(
+                        'Permanently delete your account and all device records'),
+                    onTap: () => _showDeleteDialog(context, userProv),
                   ),
                 ],
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            // Reset app data button
-            Center(
-              child: TextButton.icon(
-                onPressed: () => _showResetDialog(context),
-                icon: const Icon(Icons.delete_forever_rounded,
-                    color: AppColors.coral, size: 18),
-                label: const Text(
-                  'Reset All Data',
-                  style: TextStyle(
-                    color: AppColors.coral,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
               ),
             ),
             const SizedBox(height: 24),
@@ -349,211 +444,202 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  void _showResetDialog(BuildContext context) {
+  Future<void> _exportReport(BuildContext context) async {
+    final profile = context.read<UserProvider>().profile;
+    if (profile == null) return;
+
+    final reportText = ReportService.buildHealthReport(
+      profile: profile,
+      water: context.read<WaterProvider>(),
+      period: context.read<PeriodProvider>(),
+      mood: context.read<MoodProvider>(),
+      weight: context.read<WeightProvider>(),
+      wellness: context.read<WellnessProvider>(),
+      steps: context.read<StepProvider>(),
+      foodScans: context.read<FoodScanProvider>(),
+    );
+
+    final path = await ReportService.saveReportToFile(reportText);
+    if (!context.mounted) return;
+
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text(
-          'Reset All Data?',
-          style: TextStyle(fontWeight: FontWeight.w600),
-        ),
-        content: const Text(
-          'This will delete all your data including profile, water logs, '
-          'period entries, and weight records. This action cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              await context.read<UserProvider>().resetProfile();
-              if (context.mounted) {
-                Navigator.pop(context);
-                Navigator.pushNamedAndRemoveUntil(
-                    context, '/onboarding', (route) => false);
-              }
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.coral,
-            ),
-            child: const Text('Reset'),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Reusable notification toggle widget
-class _NotificationToggle extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  final IconData icon;
-  final Color color;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  const _NotificationToggle({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.color,
-    required this.value,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, color: color, size: 18),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: cs.onSurface,
-                  ),
-                ),
-                Text(
-                  subtitle,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: cs.onSurface.withValues(alpha: 0.5),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Switch(
-            value: value,
-            onChanged: onChanged,
-            activeTrackColor: AppColors.lavender.withValues(alpha: 0.4),
-            thumbColor: WidgetStateProperty.resolveWith((states) {
-              if (states.contains(WidgetState.selected)) {
-                return AppColors.lavender;
-              }
-              return null;
-            }),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Widget showing three theme mode buttons: Light, System, Dark
-class _ThemeModeSelector extends StatelessWidget {
-  final ThemeProvider themeProvider;
-
-  const _ThemeModeSelector({required this.themeProvider});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        _ThemeModeButton(
-          label: 'Light',
-          icon: Icons.light_mode_rounded,
-          isSelected: themeProvider.themeMode == ThemeMode.light,
-          selectedColor: const Color(0xFFFF9800),
-          onTap: () => themeProvider.setThemeMode(ThemeMode.light),
-        ),
-        const SizedBox(width: 8),
-        _ThemeModeButton(
-          label: 'System',
-          icon: Icons.brightness_auto_rounded,
-          isSelected: themeProvider.themeMode == ThemeMode.system,
-          selectedColor: AppColors.lavender,
-          onTap: () => themeProvider.setThemeMode(ThemeMode.system),
-        ),
-        const SizedBox(width: 8),
-        _ThemeModeButton(
-          label: 'Dark',
-          icon: Icons.dark_mode_rounded,
-          isSelected: themeProvider.themeMode == ThemeMode.dark,
-          selectedColor: const Color(0xFF5C35C9),
-          onTap: () => themeProvider.setThemeMode(ThemeMode.dark),
-        ),
-      ],
-    );
-  }
-}
-
-/// Individual mode selection button with icon + label
-class _ThemeModeButton extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final bool isSelected;
-  final Color selectedColor;
-  final VoidCallback onTap;
-
-  const _ThemeModeButton({
-    required this.label,
-    required this.icon,
-    required this.isSelected,
-    required this.selectedColor,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final unselectedColor = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.4);
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? selectedColor.withValues(alpha: 0.12)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: isSelected ? selectedColor : unselectedColor,
-              width: isSelected ? 2 : 1,
-            ),
-          ),
+        title: const Text('Health Report Ready 📄'),
+        content: SingleChildScrollView(
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                icon,
-                color: isSelected ? selectedColor : unselectedColor,
-                size: 22,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight:
-                      isSelected ? FontWeight.w700 : FontWeight.w400,
-                  color: isSelected ? selectedColor : unselectedColor,
+              if (path != null) ...[
+                Text(
+                  'Saved to:\n$path',
+                  style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.mintDark),
+                ),
+                const SizedBox(height: 10),
+              ],
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Theme.of(ctx).colorScheme.surface,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  reportText,
+                  style: const TextStyle(fontSize: 11, fontFamily: 'monospace'),
                 ),
               ),
             ],
           ),
         ),
+        actions: [
+          TextButton.icon(
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: reportText));
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Report copied to clipboard!')),
+              );
+            },
+            icon: const Icon(Icons.copy_rounded, size: 16),
+            label: const Text('Copy'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Done'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showAddPersonalReminder(
+      BuildContext context, NotificationProvider notifProv) {
+    final titleCtrl = TextEditingController();
+    TimeOfDay selectedTime = const TimeOfDay(hour: 16, minute: 0);
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => AlertDialog(
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: const Text('New Personal Reminder ⏰'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: titleCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Reminder title',
+                  hintText: 'e.g., Spearmint tea or Vitamin D',
+                ),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  final p = await showTimePicker(
+                      context: ctx, initialTime: selectedTime);
+                  if (p != null) setModalState(() => selectedTime = p);
+                },
+                icon: const Icon(Icons.access_time_rounded),
+                label: Text('Time: ${selectedTime.format(ctx)}'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: () async {
+                if (titleCtrl.text.trim().isEmpty) return;
+                await notifProv.addPersonalReminder(
+                  title: titleCtrl.text.trim(),
+                  time: selectedTime,
+                );
+                if (ctx.mounted) Navigator.pop(ctx);
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showPinDialog(BuildContext context, UserProvider userProv) {
+    final pinCtrl = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(userProv.hasAppPin ? 'Manage App PIN' : 'Set 4-Digit PIN'),
+        content: TextField(
+          controller: pinCtrl,
+          keyboardType: TextInputType.number,
+          maxLength: 4,
+          obscureText: true,
+          decoration: const InputDecoration(
+            labelText: 'Enter 4 digits',
+          ),
+        ),
+        actions: [
+          if (userProv.hasAppPin)
+            TextButton(
+              onPressed: () async {
+                await userProv.setAppPin(null);
+                if (ctx.mounted) Navigator.pop(ctx);
+              },
+              child: const Text('Disable PIN',
+                  style: TextStyle(color: AppColors.coral)),
+            ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              final p = pinCtrl.text.trim();
+              if (p.length != 4 || int.tryParse(p) == null) return;
+              await userProv.setAppPin(p);
+              if (ctx.mounted) Navigator.pop(ctx);
+            },
+            child: const Text('Save PIN'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showDeleteDialog(BuildContext context, UserProvider userProv) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('Delete Account & Data?'),
+        content: const Text(
+          'This permanently deletes your Glow Cycle account, cycle logs, mood diary, water, sleep, and workout records.',
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.coral),
+            onPressed: () async {
+              await userProv.resetProfile();
+              if (context.mounted) {
+                Navigator.pop(ctx);
+                Navigator.pushNamedAndRemoveUntil(
+                    context, '/auth', (_) => false);
+              }
+            },
+            child: const Text('Delete Everything'),
+          ),
+        ],
       ),
     );
   }

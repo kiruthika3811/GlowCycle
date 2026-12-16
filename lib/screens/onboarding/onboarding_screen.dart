@@ -75,9 +75,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   void _completeOnboarding() async {
-    await context.read<UserProvider>().completeOnboarding();
     if (mounted) {
-      Navigator.pushReplacementNamed(context, '/profile-setup');
+      final userProv = context.read<UserProvider>();
+      if (userProv.isLoggedIn) {
+        await userProv.completeOnboarding();
+        if (mounted) {
+          Navigator.pushReplacementNamed(context, '/profile-setup');
+        }
+      } else {
+        Navigator.pushReplacementNamed(context, '/auth');
+      }
     }
   }
 

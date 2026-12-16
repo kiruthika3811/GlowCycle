@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 import '../../constants/app_constants.dart';
 import '../../models/health_data.dart';
 import '../../providers/mood_provider.dart';
 import '../../widgets/shared_widgets.dart';
 
-/// Mood & Symptom Tracker — a supportive daily mood diary
-/// with emoji selection, energy level slider, symptom tags,
-/// and an optional journal note.
+/// Mood & Symptom Tracker with daily logging plus Weekly & Monthly history views.
 class MoodTrackerScreen extends StatefulWidget {
   const MoodTrackerScreen({super.key});
 
@@ -17,22 +15,20 @@ class MoodTrackerScreen extends StatefulWidget {
 }
 
 class _MoodTrackerScreenState extends State<MoodTrackerScreen> {
-  @override
-  void initState() {
-    super.initState();
-    // Load mood data on first open
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<MoodProvider>().loadEntries();
-    });
-  }
+  bool _showMonthly = false;
 
   @override
   Widget build(BuildContext context) {
     final moodProvider = context.watch<MoodProvider>();
+    final cs = Theme.of(context).colorScheme;
+    final days = _showMonthly ? 30 : 7;
+    final periodEntries = moodProvider.getEntriesInDays(days);
+    final moodFreq = moodProvider.getMoodFrequency(days);
+    final symptomFreq = moodProvider.getSymptomFrequency(days);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Mood Diary 💜'),
+        title: const Text('Mood & Symptom Tracker 💜'),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_rounded),
           onPressed: () => Navigator.pop(context),
@@ -40,38 +36,31 @@ class _MoodTrackerScreenState extends State<MoodTrackerScreen> {
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showMoodLogger(context),
-        backgroundColor: AppColors.lavender,
+        backgroundColor: AppColors.lavenderDark,
         icon: const Icon(Icons.add_rounded, color: Colors.white),
         label: Text(
-          moodProvider.hasLoggedToday ? 'Update Mood' : 'Log Mood',
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+          moodProvider.hasLoggedToday ? 'Update Today' : 'Log Mood',
+          style:
+              const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
         ),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 88),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Support message card
+            // Support Banner
             GlowCard(
               gradient: AppColors.lavenderGradient,
               child: Row(
                 children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: const Center(child: Text('💕', style: TextStyle(fontSize: 24))),
-                  ),
-                  const SizedBox(width: 14),
+                  const Text('💕', style: TextStyle(fontSize: 28)),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       moodProvider.supportMessage,
                       style: const TextStyle(
-                        fontSize: 14,
+                        fontSize: 13.5,
                         color: Colors.white,
                         height: 1.4,
                         fontWeight: FontWeight.w500,
@@ -81,107 +70,202 @@ class _MoodTrackerScreenState extends State<MoodTrackerScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
 
-            // Mood insights
-            if (moodProvider.entries.isNotEmpty) ...[
-              Row(
-                children: [
-                  Expanded(
-                    child: _InsightCard(
-                      title: 'Common Mood',
-                      value: moodProvider.mostCommonMood ?? '—',
-                      icon: Icons.mood_rounded,
-                      color: AppColors.lavender,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _InsightCard(
-                      title: 'Avg Energy',
-                      value: '${moodProvider.averageEnergy.toStringAsFixed(1)} / 5',
-                      icon: Icons.bolt_rounded,
-                      color: AppColors.peach,
-                    ),
-                  ),
+            // Weekly / Monthly Toggle
+            Text(
+              _showMonthly ? 'Monthly History (30d)' : 'Weekly History (7d)',
+              style: const TextStyle(
+                  fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: false, label: Text('Weekly')),
+                  ButtonSegment(value: true, label: Text('Monthly')),
                 ],
+                selected: {_showMonthly},
+                onSelectionChanged: (s) =>
+                    setState(() => _showMonthly = s.first),
               ),
-              const SizedBox(height: 12),
+            ),
+            const SizedBox(height: 12),
 
-              // Top symptoms
-              if (moodProvider.topSymptoms.isNotEmpty) ...[
-                GlowCard(
-                  backgroundColor: AppColors.pinkLight.withValues(alpha: 0.5),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+            // Mood & Symptom Breakdown Card
+            GlowCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
                     children: [
-                      const Text(
-                        '📊 Common Symptoms',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textDark,
+                      Expanded(
+                        child: Text(
+                          'Logs in last $days days: ${periodEntries.length}',
+                          style: const TextStyle(
+                              fontSize: 13.5, fontWeight: FontWeight.w700),
                         ),
                       ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: moodProvider.topSymptoms.map((s) => Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: AppColors.pink.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            s,
-                            style: const TextStyle(fontSize: 12, color: AppColors.pink, fontWeight: FontWeight.w500),
-                          ),
-                        )).toList(),
+                      Text(
+                        'Avg Energy: ${moodProvider.averageEnergy.toStringAsFixed(1)}/5',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.lavenderDark,
+                        ),
                       ),
                     ],
                   ),
-                ),
-              ],
-              const SizedBox(height: 20),
-            ],
+                  const SizedBox(height: 12),
+                  if (moodFreq.isNotEmpty) ...[
+                    const Text('Mood Frequency',
+                        style: TextStyle(
+                            fontSize: 12.5, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: moodFreq.entries
+                          .map((e) => Chip(
+                                label: Text('${e.key} (${e.value})',
+                                    style: const TextStyle(fontSize: 11.5)),
+                                backgroundColor:
+                                    AppColors.lavender.withValues(alpha: 0.14),
+                                side: BorderSide.none,
+                              ))
+                          .toList(),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  if (symptomFreq.isNotEmpty) ...[
+                    const Text('Symptom Frequency',
+                        style: TextStyle(
+                            fontSize: 12.5, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 6),
+                    ...symptomFreq.entries.take(6).map((e) {
+                      final ratio = (e.value /
+                              (periodEntries.isEmpty
+                                  ? 1
+                                  : periodEntries.length))
+                          .clamp(0.0, 1.0);
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: 115,
+                              child: Text(e.key,
+                                  style: const TextStyle(fontSize: 12)),
+                            ),
+                            Expanded(
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(6),
+                                child: LinearProgressIndicator(
+                                  value: ratio,
+                                  minHeight: 7,
+                                  backgroundColor:
+                                      AppColors.pink.withValues(alpha: 0.14),
+                                  valueColor: const AlwaysStoppedAnimation<Color>(
+                                      AppColors.pink),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text('${e.value}d',
+                                style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600)),
+                          ],
+                        ),
+                      );
+                    }),
+                  ] else
+                    Text(
+                      'No moods or symptoms recorded in the last $days days yet.',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: cs.onSurface.withValues(alpha: 0.6),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
 
-            // Mood history
             const SectionHeader(
               title: 'Recent Entries',
               icon: Icons.history_rounded,
             ),
-
-            if (moodProvider.entries.isEmpty)
+            if (periodEntries.isEmpty)
               GlowCard(
-                backgroundColor: AppColors.lavenderLight,
-                child: Column(
-                  children: [
-                    const Icon(Icons.mood_rounded, color: AppColors.lavender, size: 48),
-                    const SizedBox(height: 12),
-                    const Text(
-                      'No moods logged yet',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppColors.textDark),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Tap "Log Mood" to start tracking how you feel. It helps you understand patterns!',
-                      style: TextStyle(fontSize: 13, color: AppColors.textMedium),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
+                child: const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Text('Tap "Log Mood" below to add your first entry!'),
+                  ),
                 ),
               )
             else
-              ...moodProvider.getRecentEntries(10).map((entry) => _MoodHistoryCard(
-                entry: entry,
-                onDelete: () {
-                  final index = moodProvider.entries.indexOf(entry);
-                  if (index >= 0) moodProvider.removeEntry(index);
-                },
-              )),
-
-            const SizedBox(height: 80), // FAB space
+              ...periodEntries.map((entry) {
+                return GlowCard(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    children: [
+                      Text(MoodOptions.moodEmoji(entry.mood),
+                          style: const TextStyle(fontSize: 26)),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(entry.mood,
+                                    style: const TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700)),
+                                Text(
+                                  DateFormat('MMM dd').format(entry.date),
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: cs.onSurface.withValues(alpha: 0.5),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            Text(
+                              'Energy: ${entry.energyLevel}/5${entry.symptoms.isNotEmpty ? " • ${entry.symptoms.join(", ")}" : ""}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: cs.onSurface.withValues(alpha: 0.7),
+                              ),
+                            ),
+                            if ((entry.note ?? '').isNotEmpty)
+                              Text(
+                                '📝 ${entry.note}',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontStyle: FontStyle.italic,
+                                  color: cs.onSurface.withValues(alpha: 0.6),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete_outline_rounded,
+                            color: AppColors.coral, size: 18),
+                        onPressed: () {
+                          final idx = moodProvider.entries.indexOf(entry);
+                          if (idx >= 0) moodProvider.removeEntry(idx);
+                        },
+                      ),
+                    ],
+                  ),
+                );
+              }),
           ],
         ),
       ),
@@ -190,314 +274,129 @@ class _MoodTrackerScreenState extends State<MoodTrackerScreen> {
 
   void _showMoodLogger(BuildContext context) {
     final moodProvider = context.read<MoodProvider>();
-    String selectedMood = moodProvider.todayEntry?.mood ?? '';
+    String selectedMood = moodProvider.todayEntry?.mood ?? MoodOptions.moods.first;
     int energyLevel = moodProvider.todayEntry?.energyLevel ?? 3;
-    Set<String> selectedSymptoms = Set.from(moodProvider.todayEntry?.symptoms ?? []);
-    final noteController = TextEditingController(text: moodProvider.todayEntry?.note ?? '');
+    final selectedSymptoms =
+        Set<String>.from(moodProvider.todayEntry?.symptoms ?? []);
+    final noteController =
+        TextEditingController(text: moodProvider.todayEntry?.note ?? '');
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setModalState) {
-          return Container(
-            height: MediaQuery.of(context).size.height * 0.85,
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-            ),
-            child: Column(
-              children: [
-                // Handle
-                Container(
-                  margin: const EdgeInsets.only(top: 12),
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.textLight.withValues(alpha: 0.3),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'How are you feeling? 💜',
-                          style: TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textDark,
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-
-                        // Mood selection
-                        const Text(
-                          'Mood',
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textDark),
-                        ),
-                        const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: MoodOptions.moods.map((mood) => GlowChip(
-                            label: mood,
-                            color: AppColors.lavender,
-                            isSelected: selectedMood == mood,
-                            onTap: () => setModalState(() => selectedMood = selectedMood == mood ? '' : mood),
-                          )).toList(),
-                        ),
-                        const SizedBox(height: 24),
-
-                        // Energy level
-                        const Text(
-                          'Energy Level',
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textDark),
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            const Text('😴', style: TextStyle(fontSize: 20)),
-                            Expanded(
-                              child: Slider(
-                                value: energyLevel.toDouble(),
-                                min: 1,
-                                max: 5,
-                                divisions: 4,
-                                activeColor: AppColors.lavender,
-                                label: _energyLabel(energyLevel),
-                                onChanged: (v) => setModalState(() => energyLevel = v.round()),
-                              ),
-                            ),
-                            const Text('⚡', style: TextStyle(fontSize: 20)),
-                          ],
-                        ),
-                        Center(
-                          child: Text(
-                            _energyLabel(energyLevel),
-                            style: TextStyle(fontSize: 12, color: AppColors.textMedium),
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-
-                        // Symptoms
-                        const Text(
-                          'Symptoms (select any)',
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textDark),
-                        ),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: MoodOptions.symptoms.map((symptom) {
-                            final isSelected = selectedSymptoms.contains(symptom);
-                            return GlowChip(
-                              label: symptom,
-                              color: AppColors.pink,
-                              isSelected: isSelected,
-                              onTap: () {
-                                setModalState(() {
-                                  if (isSelected) {
-                                    selectedSymptoms.remove(symptom);
-                                  } else {
-                                    selectedSymptoms.add(symptom);
-                                  }
-                                });
-                              },
-                            );
-                          }).toList(),
-                        ),
-                        const SizedBox(height: 24),
-
-                        // Note
-                        const Text(
-                          'Journal Note (optional)',
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textDark),
-                        ),
-                        const SizedBox(height: 8),
-                        TextField(
-                          controller: noteController,
-                          maxLines: 3,
-                          decoration: InputDecoration(
-                            hintText: 'How was your day? Any thoughts to share...',
-                            hintStyle: TextStyle(color: AppColors.textLight),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide(color: AppColors.lavender.withValues(alpha: 0.3)),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-
-                        // Save button
-                        SizedBox(
-                          width: double.infinity,
-                          height: 52,
-                          child: ElevatedButton(
-                            onPressed: selectedMood.isEmpty
-                                ? null
-                                : () {
-                                    final entry = MoodEntry(
-                                      date: DateTime.now(),
-                                      mood: selectedMood,
-                                      energyLevel: energyLevel,
-                                      symptoms: selectedSymptoms.toList(),
-                                      note: noteController.text.isNotEmpty ? noteController.text : null,
-                                    );
-                                    context.read<MoodProvider>().logMood(entry);
-                                    Navigator.pop(context);
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text('Mood logged! 💜'),
-                                        backgroundColor: AppColors.lavender,
-                                      ),
-                                    );
-                                  },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.lavender,
-                              disabledBackgroundColor: AppColors.lavender.withValues(alpha: 0.3),
-                            ),
-                            child: const Text('Save Mood 💜', style: TextStyle(fontSize: 16)),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-    );
-  }
-
-  String _energyLabel(int level) {
-    switch (level) {
-      case 1: return 'Very Low';
-      case 2: return 'Low';
-      case 3: return 'Moderate';
-      case 4: return 'High';
-      case 5: return 'Super High!';
-      default: return 'Moderate';
-    }
-  }
-}
-
-class _InsightCard extends StatelessWidget {
-  final String title;
-  final String value;
-  final IconData icon;
-  final Color color;
-
-  const _InsightCard({
-    required this.title,
-    required this.value,
-    required this.icon,
-    required this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GlowCard(
-      backgroundColor: color.withValues(alpha: 0.08),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, color: color, size: 22),
-          const SizedBox(height: 8),
-          Text(title, style: TextStyle(fontSize: 12, color: AppColors.textMedium, fontWeight: FontWeight.w500)),
-          const SizedBox(height: 4),
-          Text(value, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: color)),
-        ],
-      ),
-    );
-  }
-}
-
-class _MoodHistoryCard extends StatelessWidget {
-  final MoodEntry entry;
-  final VoidCallback onDelete;
-
-  const _MoodHistoryCard({required this.entry, required this.onDelete});
-
-  @override
-  Widget build(BuildContext context) {
-    final dateFormat = DateFormat('MMM dd, yyyy');
-    return GlowCard(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: AppColors.lavender.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Center(
-              child: Text(
-                MoodOptions.moodEmoji(entry.mood),
-                style: const TextStyle(fontSize: 22),
-              ),
-            ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            20,
+            20,
+            MediaQuery.of(ctx).viewInsets.bottom + 24,
           ),
-          const SizedBox(width: 12),
-          Expanded(
+          child: SingleChildScrollView(
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                const Text('Log Mood & Symptoms 💜',
+                    style:
+                        TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 14),
+                const Text('How are you feeling?',
+                    style:
+                        TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: MoodOptions.moods.map((m) {
+                    return ChoiceChip(
+                      label: Text(m, style: const TextStyle(fontSize: 12.5)),
+                      selected: selectedMood == m,
+                      selectedColor: AppColors.lavenderLight,
+                      onSelected: (_) => setModalState(() => selectedMood = m),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 14),
                 Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      entry.mood,
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textDark),
-                    ),
-                    const Spacer(),
-                    Text(
-                      dateFormat.format(entry.date),
-                      style: TextStyle(fontSize: 11, color: AppColors.textLight),
-                    ),
+                    const Text('Energy Level',
+                        style: TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.w600)),
+                    Text('$energyLevel / 5',
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.lavenderDark)),
                   ],
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  'Energy: ${'⚡' * entry.energyLevel}${'・' * (5 - entry.energyLevel)}',
-                  style: TextStyle(fontSize: 12, color: AppColors.textMedium),
+                Slider(
+                  value: energyLevel.toDouble(),
+                  min: 1,
+                  max: 5,
+                  divisions: 4,
+                  activeColor: AppColors.lavenderDark,
+                  onChanged: (v) =>
+                      setModalState(() => energyLevel = v.round()),
                 ),
-                if (entry.symptoms.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      entry.symptoms.join(', '),
-                      style: TextStyle(fontSize: 11, color: AppColors.textLight),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                const SizedBox(height: 8),
+                const Text('Symptoms',
+                    style:
+                        TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: MoodOptions.symptoms.map((s) {
+                    final sel = selectedSymptoms.contains(s);
+                    return FilterChip(
+                      label: Text(s, style: const TextStyle(fontSize: 12)),
+                      selected: sel,
+                      selectedColor: AppColors.pinkLight,
+                      onSelected: (v) => setModalState(() {
+                        if (v) {
+                          selectedSymptoms.add(s);
+                        } else {
+                          selectedSymptoms.remove(s);
+                        }
+                      }),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: noteController,
+                  decoration: const InputDecoration(
+                    labelText: 'Journal note (optional)',
                   ),
-                if (entry.note != null && entry.note!.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      '📝 ${entry.note}',
-                      style: TextStyle(fontSize: 11, color: AppColors.textLight, fontStyle: FontStyle.italic),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: ElevatedButton(
+                    onPressed: () async {
+                      await context.read<MoodProvider>().logMood(MoodEntry(
+                            date: DateTime.now(),
+                            mood: selectedMood,
+                            energyLevel: energyLevel,
+                            symptoms: selectedSymptoms.toList(),
+                            note: noteController.text.trim().isEmpty
+                                ? null
+                                : noteController.text.trim(),
+                          ));
+                      if (ctx.mounted) Navigator.pop(ctx);
+                    },
+                    child: const Text('Save Mood Entry'),
                   ),
+                ),
               ],
             ),
           ),
-          IconButton(
-            onPressed: onDelete,
-            icon: const Icon(Icons.delete_outline_rounded, color: AppColors.textLight, size: 18),
-          ),
-        ],
+        ),
       ),
     );
   }

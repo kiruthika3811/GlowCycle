@@ -190,18 +190,167 @@ class GuidanceData {
   ];
 
   static final Map<String, ConditionGuidance> _guidanceMap = {
+    HealthProblems.pcosPcod: _pcodGuidance,
     HealthProblems.pcod: _pcodGuidance,
-    HealthProblems.pcos: _pcodGuidance, // Very similar guidance
+    HealthProblems.pcos: _pcodGuidance,
     HealthProblems.irregularPeriods: _irregularPeriodsGuidance,
     HealthProblems.delayedPeriods: _delayedPeriodsGuidance,
+    HealthProblems.periodPain: _painfulPeriodsGuidance,
     HealthProblems.painfulPeriods: _painfulPeriodsGuidance,
     HealthProblems.heavyBleeding: _heavyBleedingGuidance,
     HealthProblems.hormonalImbalance: _hormonalImbalanceGuidance,
+    HealthProblems.weightManagement: _weightGainGuidance,
     HealthProblems.weightGain: _weightGainGuidance,
+    HealthProblems.stress: _stressMoodGuidance,
     HealthProblems.stressMoodSwings: _stressMoodGuidance,
     HealthProblems.thyroid: _thyroidGuidance,
+    HealthProblems.acne: _acneGuidance,
+    HealthProblems.hairFall: _hairFallGuidance,
+    HealthProblems.sleepProblems: _sleepProblemsGuidance,
+    HealthProblems.generalWellness: _generalWellness,
     HealthProblems.notSure: _generalWellness,
   };
+
+  static const _acneGuidance = ConditionGuidance(
+    condition: 'Acne & Skin Balance',
+    emoji: '✨',
+    overview: 'Hormonal acne often improves with lower-glycemic foods, steady hydration, gentle skincare, and stress care.',
+    dietTips: [
+      GuidanceItem(
+        title: 'Choose low-GI whole foods',
+        description: 'Swap sugary snacks for millets, oats, sprouts, and fresh vegetables to avoid insulin spikes.',
+        emoji: '🥗',
+        category: 'diet',
+      ),
+      GuidanceItem(
+        title: 'Try spearmint or green tea',
+        description: 'Antioxidant-rich herbal teas support calm skin and hydration.',
+        emoji: '🍵',
+        category: 'diet',
+      ),
+    ],
+    exerciseTips: [
+      GuidanceItem(
+        title: '30-minute brisk walk',
+        description: 'Improves circulation and helps lower stress hormones linked to breakouts.',
+        emoji: '🚶‍♀️',
+        category: 'exercise',
+      ),
+    ],
+    yogaTips: [
+      GuidanceItem(
+        title: 'Pranayama & Anulom Vilom',
+        description: 'Calms cortisol levels and supports balanced skin.',
+        emoji: '🧘',
+        category: 'yoga',
+      ),
+    ],
+    lifestyleTips: [
+      GuidanceItem(
+        title: 'Gentle non-comedogenic routine',
+        description: 'Use a mild cleanser, wash pillowcases weekly, and avoid picking breakouts.',
+        emoji: '🧴',
+        category: 'lifestyle',
+      ),
+    ],
+    morningRoutine: ['💧 Warm water on waking', '🧴 Gentle cleanser + sunscreen', '🥣 Low-GI breakfast'],
+    eveningRoutine: ['🧼 Wash face before sleep', '🍵 Herbal tea', '🌙 Clean pillowcase & 7-8h sleep'],
+    supportiveMessages: ['Your skin is healing step by step — be gentle with yourself ✨'],
+    foodFocus: ['🥒 Cucumber', '🥬 Spinach', '🫐 Berries', '🎃 Pumpkin seeds'],
+    foodsToAvoid: ['Sugary drinks', 'Excess fried foods', 'High-sugar snacks'],
+  );
+
+  static const _hairFallGuidance = ConditionGuidance(
+    condition: 'Hair Fall Support',
+    emoji: '💇‍♀️',
+    overview: 'Hair health depends closely on protein, iron, zinc, thyroid/hormone balance, and stress management.',
+    dietTips: [
+      GuidanceItem(
+        title: 'Protein + iron in meals',
+        description: 'Include dal, paneer/tofu, eggs/fish (if non-veg), curry leaves, spinach, and vitamin C for iron absorption.',
+        emoji: '🍲',
+        category: 'diet',
+      ),
+      GuidanceItem(
+        title: 'Seeds & nuts daily',
+        description: 'Soaked almonds, walnuts, flaxseeds, and pumpkin seeds provide zinc and omega-3s.',
+        emoji: '🌰',
+        category: 'diet',
+      ),
+    ],
+    exerciseTips: [
+      GuidanceItem(
+        title: 'Regular cardio & circulation walk',
+        description: 'Improves blood flow throughout the scalp and body.',
+        emoji: '🏃‍♀️',
+        category: 'exercise',
+      ),
+    ],
+    yogaTips: [
+      GuidanceItem(
+        title: 'Adho Mukha Svanasana (Downward Dog)',
+        description: 'Gently increases blood circulation toward the scalp while stretching the back.',
+        emoji: '🧘‍♀️',
+        category: 'yoga',
+      ),
+    ],
+    lifestyleTips: [
+      GuidanceItem(
+        title: 'Gentle scalp care',
+        description: 'Avoid tight hairstyles and harsh heat styling; massage scalp lightly weekly.',
+        emoji: '💆‍♀️',
+        category: 'lifestyle',
+      ),
+    ],
+    morningRoutine: ['🌰 4-5 soaked almonds + seeds', '🍳 Protein-rich breakfast', '💧 Stay hydrated'],
+    eveningRoutine: ['💆‍♀️ 2-min gentle scalp massage', '🌙 Early restful sleep'],
+    supportiveMessages: ['Nourishing your body from within takes patience — keep going 💜'],
+    foodFocus: ['🥬 Curry leaves & spinach', '🫘 Moong dal', '🎃 Pumpkin seeds', '🍊 Amla / citrus'],
+    foodsToAvoid: ['Crash dieting', 'Skipping protein', 'Excess heat styling'],
+  );
+
+  static const _sleepProblemsGuidance = ConditionGuidance(
+    condition: 'Sleep & Recovery',
+    emoji: '😴',
+    overview: 'Consistent sleep timing helps regulate cortisol, mood, energy, and menstrual hormones.',
+    dietTips: [
+      GuidanceItem(
+        title: 'Avoid caffeine after 2 PM',
+        description: 'Switch afternoon coffee/tea to chamomile, spearmint, or warm water.',
+        emoji: '🍵',
+        category: 'diet',
+      ),
+    ],
+    exerciseTips: [
+      GuidanceItem(
+        title: 'Daytime sunlight & walk',
+        description: 'Morning light and daytime movement set a healthy circadian rhythm.',
+        emoji: '☀️',
+        category: 'exercise',
+      ),
+    ],
+    yogaTips: [
+      GuidanceItem(
+        title: 'Legs-Up-the-Wall & Yoga Nidra',
+        description: 'Relaxes the nervous system before bedtime.',
+        emoji: '🌙',
+        category: 'yoga',
+      ),
+    ],
+    lifestyleTips: [
+      GuidanceItem(
+        title: '30-minute screen wind-down',
+        description: 'Dim lights and put phones away 30 minutes before your target bedtime.',
+        emoji: '📵',
+        category: 'lifestyle',
+      ),
+    ],
+    morningRoutine: ['☀️ 10 min morning sunlight', '💧 Glass of water'],
+    eveningRoutine: ['🍽️ Dinner 2-3h before bed', '📵 Screens off 30 min prior', '🌬️ 4-7-8 breathing'],
+    supportiveMessages: ['Rest is essential self-care. Give yourself permission to unwind tonight 🌙'],
+    foodFocus: ['🥛 Warm turmeric milk / almond milk', '🍌 Banana', '🌰 Walnuts', '🌼 Chamomile tea'],
+    foodsToAvoid: ['Late-night caffeine', 'Heavy spicy meals right before bed', 'Late screen scrolling'],
+  );
 
   // ======= PCOD / PCOS Guidance =======
   static const _pcodGuidance = ConditionGuidance(
