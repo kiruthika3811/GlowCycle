@@ -8,8 +8,8 @@ import '../../providers/locale_provider.dart';
 import '../../providers/step_provider.dart';
 import '../../widgets/shared_widgets.dart';
 
-/// Smart Walking & Step Counter screen with circular progress ring,
-/// hardware sensor status, distance/calories/time estimates, and daily/weekly/monthly reports.
+/// 24/7 Offline Background Step Counter screen with circular progress ring,
+/// hardware sensor & foreground service status, battery guidance, and daily/weekly/monthly reports.
 class WalkingTrackerScreen extends StatefulWidget {
   const WalkingTrackerScreen({super.key});
 
@@ -44,6 +44,11 @@ class _WalkingTrackerScreenState extends State<WalkingTrackerScreen> {
         ),
         actions: [
           IconButton(
+            icon: const Icon(Icons.refresh_rounded),
+            tooltip: 'Sync from device SQLite',
+            onPressed: () => stepProv.refreshFromDatabase(),
+          ),
+          IconButton(
             icon: const Icon(Icons.flag_outlined),
             tooltip: 'Set Daily Step Goal',
             onPressed: () => _showGoalDialog(context, stepProv),
@@ -54,52 +59,85 @@ class _WalkingTrackerScreenState extends State<WalkingTrackerScreen> {
         padding: const EdgeInsets.all(18),
         child: Column(
           children: [
-            // Sensor & Permission Banner
-            if (!stepProv.hasPermission || !stepProv.sensorAvailable)
+            // Sensor Unavailable / Permission / Active 24/7 Status Banner
+            if (!stepProv.sensorAvailable)
+              GlowCard(
+                backgroundColor: AppColors.coralLight.withValues(
+                  alpha: Theme.of(context).brightness == Brightness.dark
+                      ? 0.14
+                      : 1,
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(Icons.sensors_off_rounded,
+                        color: AppColors.coral, size: 24),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Step Counter Sensor Unavailable',
+                            style: TextStyle(
+                                fontSize: 13.5, fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'This device does not expose a hardware step counter or step detector sensor. Glow Cycle does not generate fake or timer-simulated steps.',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: cs.onSurface.withValues(alpha: 0.75),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else if (!stepProv.hasPermission)
               GlowCard(
                 backgroundColor: AppColors.peachLight.withValues(
                   alpha: Theme.of(context).brightness == Brightness.dark
                       ? 0.14
                       : 1,
                 ),
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(Icons.sensors_rounded,
-                        color: Colors.deepOrange, size: 24),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            !stepProv.sensorAvailable
-                                ? 'Step sensor unavailable on this device'
-                                : 'Motion permission needed for auto step counting',
-                            style: const TextStyle(
-                                fontSize: 13, fontWeight: FontWeight.w700),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            !stepProv.sensorAvailable
-                                ? 'You can still log walks manually below.'
-                                : 'Grant Activity Recognition permission so Glow Cycle counts your steps automatically.',
+                    const Row(
+                      children: [
+                        Icon(Icons.directions_walk_rounded,
+                            color: Colors.deepOrange, size: 22),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Background Activity Permission Needed',
                             style: TextStyle(
-                              fontSize: 11.5,
-                              color: cs.onSurface.withValues(alpha: 0.7),
-                            ),
+                                fontSize: 13.5, fontWeight: FontWeight.w700),
                           ),
-                        ],
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Glow Cycle needs Activity Recognition permission so your phone\'s low-power hardware step sensor can count steps 24/7 even when your screen is locked or internet is off.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: cs.onSurface.withValues(alpha: 0.75),
+                        height: 1.4,
                       ),
                     ),
-                    if (stepProv.sensorAvailable && !stepProv.hasPermission)
-                      ElevatedButton(
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
                         onPressed: () => stepProv.requestPermissionAndStart(),
-                        style: ElevatedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 8),
-                        ),
-                        child: const Text('Allow'),
+                        icon: const Icon(Icons.verified_user_outlined, size: 18),
+                        label: const Text('Allow Activity & Step Tracking'),
                       ),
+                    ),
                   ],
                 ),
               )
@@ -108,7 +146,7 @@ class _WalkingTrackerScreenState extends State<WalkingTrackerScreen> {
                 backgroundColor: AppColors.mintLight.withValues(
                   alpha: Theme.of(context).brightness == Brightness.dark
                       ? 0.12
-                      : 0.7,
+                      : 0.75,
                 ),
                 padding:
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -118,10 +156,24 @@ class _WalkingTrackerScreenState extends State<WalkingTrackerScreen> {
                         color: AppColors.mintDark, size: 20),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Text(
-                        'Auto step sensor active (${stepProv.sensorType == 'counter' ? 'Hardware Step Counter' : 'Step Detector'})',
-                        style: const TextStyle(
-                            fontSize: 12.5, fontWeight: FontWeight.w600),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            stepProv.backgroundRunning
+                                ? '24/7 Offline Sensor Active'
+                                : 'Hardware Step Sensor Ready',
+                            style: const TextStyle(
+                                fontSize: 12.5, fontWeight: FontWeight.w700),
+                          ),
+                          Text(
+                            'Sensor: ${stepProv.sensorType} • Stored offline in SQLite',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: cs.onSurface.withValues(alpha: 0.65),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     Text(
@@ -134,7 +186,39 @@ class _WalkingTrackerScreenState extends State<WalkingTrackerScreen> {
                   ],
                 ),
               ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 10),
+
+            // Battery Optimization Guidance (transparent, user-controlled)
+            if (stepProv.sensorAvailable && !stepProv.batteryOptimizationIgnored)
+              GlowCard(
+                backgroundColor: AppColors.lavenderLight.withValues(
+                  alpha: Theme.of(context).brightness == Brightness.dark
+                      ? 0.14
+                      : 0.65,
+                ),
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    const Icon(Icons.battery_saver_rounded,
+                        color: AppColors.lavenderDark, size: 22),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'To keep counting steps reliably when the phone is locked or restarted, allow "Unrestricted" battery usage for Glow Cycle.',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: cs.onSurface.withValues(alpha: 0.78),
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => stepProv.openBatterySettings(),
+                      child: const Text('Battery Settings'),
+                    ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 14),
 
             // Circular Step Progress Ring
             SizedBox(
@@ -156,7 +240,9 @@ class _WalkingTrackerScreenState extends State<WalkingTrackerScreen> {
                       const Text('👟', style: TextStyle(fontSize: 28)),
                       const SizedBox(height: 4),
                       Text(
-                        fmt.format(stepProv.todaySteps),
+                        stepProv.sensorAvailable
+                            ? fmt.format(stepProv.todaySteps)
+                            : '--',
                         style: const TextStyle(
                           fontSize: 34,
                           fontWeight: FontWeight.w800,
@@ -220,30 +306,38 @@ class _WalkingTrackerScreenState extends State<WalkingTrackerScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
 
-            // Manual walk log helper (helpful on indoor treadmills or devices without sensor)
+            // Offline Storage & Cloud Sync Status Card
             GlowCard(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               child: Row(
                 children: [
-                  const Expanded(
-                    child: Text(
-                      'Treadmill or forgot phone? Log walk manually:',
-                      style:
-                          TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
-                    ),
+                  Icon(
+                    stepProv.isOnline
+                        ? Icons.cloud_done_outlined
+                        : Icons.cloud_off_rounded,
+                    color: stepProv.isOnline
+                        ? AppColors.mintDark
+                        : AppColors.textLight,
+                    size: 20,
                   ),
-                  TextButton.icon(
-                    onPressed: () =>
-                        stepProv.addSteps(1000, extraMinutes: 10),
-                    icon: const Icon(Icons.add_rounded, size: 16),
-                    label: const Text('+1,000 steps'),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      stepProv.isOnline
+                          ? 'SQLite offline database active • Sync-ready when backend connected'
+                          : 'Offline mode: steps saved safely in local SQLite (${stepProv.unsyncedDaysCount} day(s) queued)',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: cs.onSurface.withValues(alpha: 0.72),
+                      ),
+                    ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
 
             // Milestone Badges (25%, 50%, 75%, 100%)
             GlowCard(
@@ -475,7 +569,8 @@ class _WalkingTrackerScreenState extends State<WalkingTrackerScreen> {
                 max: 15000,
                 divisions: 26,
                 activeColor: AppColors.lavenderDark,
-                onChanged: (v) => setModalState(() => goal = (v / 500).round() * 500),
+                onChanged: (v) =>
+                    setModalState(() => goal = (v / 500).round() * 500),
               ),
             ],
           ),

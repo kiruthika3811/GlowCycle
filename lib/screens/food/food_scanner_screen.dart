@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../constants/app_constants.dart';
 import '../../models/food_scan_entry.dart';
 import '../../providers/food_scan_provider.dart';
+import '../../providers/locale_provider.dart';
 import '../../providers/user_provider.dart';
 import '../../providers/wellness_provider.dart';
 import '../../services/food_scanner_service.dart';
@@ -69,11 +70,15 @@ class _FoodScannerScreenState extends State<FoodScannerScreen> {
 
     setState(() => _analyzing = true);
     final profile = context.read<UserProvider>().profile;
+    final lang = context
+        .read<LocaleProvider>()
+        .resolveAiLanguage(userMessage: _hintController.text.trim());
     final entry = await FoodScannerService.analyzeFoodPhoto(
       imagePath: _pendingImagePath,
       mealSlot: _selectedSlot,
       userHint: _hintController.text.trim(),
       profile: profile,
+      languageCode: lang,
     );
     if (!mounted) return;
     await context.read<FoodScanProvider>().addScan(entry);
@@ -455,6 +460,40 @@ class _FoodScannerScreenState extends State<FoodScannerScreen> {
                 style: const TextStyle(
                     fontSize: 12.5, fontWeight: FontWeight.w600)),
           ],
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              const Text('Explain in:',
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
+              for (final opt in const [
+                ('ta', 'Tamil'),
+                ('tanglish', 'Tanglish'),
+                ('en', 'English'),
+              ])
+                ActionChip(
+                  label: Text(opt.$2, style: const TextStyle(fontSize: 11)),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () async {
+                    final localeProv = context.read<LocaleProvider>();
+                    final profile = context.read<UserProvider>().profile;
+                    await localeProv.setAiPreferredLanguage(opt.$1);
+                    final updated = FoodScannerService.analyzeFromFoodName(
+                      foodQuery: item.foodName,
+                      mealSlot: item.mealSlot,
+                      imagePath: item.imagePath,
+                      profile: profile,
+                      portionMultiplier: item.portionMultiplier,
+                      customPortion: item.portionSize,
+                      languageCode: opt.$1,
+                    );
+                    if (mounted) setState(() => _latestResult = updated);
+                  },
+                ),
+            ],
+          ),
         ],
       ),
     );

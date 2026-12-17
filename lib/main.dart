@@ -56,14 +56,23 @@ class GlowCycleApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => WeightProvider()),
         ChangeNotifierProvider(create: (_) => MoodProvider()),
         ChangeNotifierProvider(create: (_) => WellnessProvider()),
-        ChangeNotifierProvider(create: (_) => StepProvider()),
+        ChangeNotifierProxyProvider<LocaleProvider, StepProvider>(
+          create: (_) => StepProvider(),
+          update: (_, locale, steps) {
+            final s = steps ?? StepProvider();
+            s.setLanguageCode(locale.resolveAiLanguage());
+            return s;
+          },
+        ),
         ChangeNotifierProvider(create: (_) => FoodScanProvider()),
         ChangeNotifierProvider(create: (_) => CoachProvider()),
-        ChangeNotifierProxyProvider<WaterProvider, NotificationProvider>(
+        ChangeNotifierProxyProvider2<WaterProvider, LocaleProvider,
+            NotificationProvider>(
           create: (_) => NotificationProvider(),
-          update: (_, water, notif) {
+          update: (_, water, locale, notif) {
             final n = notif ?? NotificationProvider();
             n.attachWaterProvider(water);
+            n.setLanguageCode(locale.resolveAiLanguage());
             return n;
           },
         ),

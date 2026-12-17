@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../constants/app_constants.dart';
 import '../../data/exercise_data.dart';
+import '../../providers/locale_provider.dart';
 import '../../providers/notification_provider.dart';
 import '../../providers/period_provider.dart';
 import '../../providers/user_provider.dart';
@@ -40,6 +41,7 @@ class _ExerciseScreenState extends State<ExerciseScreen>
     final period = context.watch<PeriodProvider>();
     final wellness = context.watch<WellnessProvider>();
     final notif = context.watch<NotificationProvider>();
+    final lang = context.watch<LocaleProvider>().resolveAiLanguage();
     final onPeriod = period.isCurrentlyOnPeriod;
     final walkReminder = notif.reminders.firstWhere(
       (r) => r.key == 'walk',
@@ -81,14 +83,18 @@ class _ExerciseScreenState extends State<ExerciseScreen>
                           : 1,
                     ),
                     padding: const EdgeInsets.all(12),
-                    child: const Row(
+                    child: Row(
                       children: [
-                        Text('🌸', style: TextStyle(fontSize: 22)),
-                        SizedBox(width: 10),
+                        const Text('🌸', style: TextStyle(fontSize: 22)),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            'Period-Safe Gentle Mode: Prioritizing relaxing yoga, stretches, and light walking during menstruation.',
-                            style: TextStyle(
+                            lang == 'ta'
+                                ? 'மாதவிடாய் மென்மையான முறை: ஓய்வு, எளிய யோகா மற்றும் மெதுவான நடைக்கு முன்னுரிமை.'
+                                : (lang == 'tanglish'
+                                    ? 'Period-Safe Mode: Relaxing yoga, stretching, and slow walk pannunga — force panna vendam.'
+                                    : 'Period-Safe Gentle Mode: Prioritizing relaxing yoga, stretches, and light walking during menstruation.'),
+                            style: const TextStyle(
                                 fontSize: 12.5, fontWeight: FontWeight.w600),
                           ),
                         ),
@@ -109,7 +115,11 @@ class _ExerciseScreenState extends State<ExerciseScreen>
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            'Adapted for ${profile?.activityLevel ?? "Low"} activity • ${wellness.todayWorkouts.length} completed today (${wellness.weeklyWorkoutCount} this week)',
+                            lang == 'ta'
+                                ? '${profile?.activityLevel ?? "Low"} செயல்பாடு • இன்று ${wellness.todayWorkouts.length} உடற்பயிற்சி முடிந்தது'
+                                : (lang == 'tanglish'
+                                    ? 'Unga ${profile?.activityLevel ?? "Low"} activity ku suited • Innaiku ${wellness.todayWorkouts.length} workout mudinjathu'
+                                    : 'Adapted for ${profile?.activityLevel ?? "Low"} activity • ${wellness.todayWorkouts.length} completed today (${wellness.weeklyWorkoutCount} this week)'),
                             style: const TextStyle(
                                 fontSize: 12.5, fontWeight: FontWeight.w600),
                           ),

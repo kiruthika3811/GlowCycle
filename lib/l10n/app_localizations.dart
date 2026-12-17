@@ -1,16 +1,29 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../services/auth_service.dart';
+import '../services/language_adaptation_service.dart';
 
-/// Supported languages in Glow Cycle: English ('en') and Tamil ('ta').
+/// Supported UI languages ('en', 'ta') plus remembered AI adaptive language
+/// ('auto', 'en', 'ta', 'tanglish').
 class LocaleProvider extends ChangeNotifier {
+  String _userId = 'guest';
   String _langCode = 'en';
+  String _aiPreferredLanguage = 'auto'; // 'auto', 'en', 'ta', 'tanglish'
 
   String get langCode => _langCode;
   bool get isTamil => _langCode == 'ta';
   Locale get locale => Locale(_langCode);
 
+  String get aiPreferredLanguage => _aiPreferredLanguage;
+  bool get hasExplicitAiPreference => _aiPreferredLanguage != 'auto';
+
   LocaleProvider() {
     _loadLocale();
+  }
+
+  Future<void> bindUser(String uid) async {
+    _userId = uid;
+    await _loadLocale();
   }
 
   Future<void> _loadLocale() async {
@@ -19,8 +32,18 @@ class LocaleProvider extends ChangeNotifier {
       final saved = prefs.getString('app_language');
       if (saved == 'en' || saved == 'ta') {
         _langCode = saved!;
-        notifyListeners();
       }
+      final aiSaved = prefs.getString(
+          AuthService.scopedKey(_userId, 'ai_preferred_language'));
+      if (aiSaved == 'auto' ||
+          aiSaved == 'en' ||
+          aiSaved == 'ta' ||
+          aiSaved == 'tanglish') {
+        _aiPreferredLanguage = aiSaved!;
+      } else {
+        _aiPreferredLanguage = 'auto';
+      }
+      notifyListeners();
     } catch (e) {
       debugPrint('Error loading language: $e');
     }
@@ -36,6 +59,38 @@ class LocaleProvider extends ChangeNotifier {
     } catch (e) {
       debugPrint('Error saving language: $e');
     }
+  }
+
+  /// Remember the user's chosen explanation language ('en', 'ta', 'tanglish', or 'auto').
+  Future<void> setAiPreferredLanguage(String code) async {
+    if (code != 'auto' && code != 'en' && code != 'ta' && code != 'tanglish') {
+      return;
+    }
+    _aiPreferredLanguage = code;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        AuthService.scopedKey(_userId, 'ai_preferred_language'),
+        code,
+      );
+    } catch (e) {
+      debugPrint('Error saving AI language preference: $e');
+    }
+  }
+
+  /// Resolve the language code to use for AI explanations, food tips, exercise,
+  /// notifications, and wellness suggestions.
+  String resolveAiLanguage({String? userMessage}) {
+    if (_aiPreferredLanguage != 'auto') {
+      return _aiPreferredLanguage;
+    }
+    if (userMessage != null && userMessage.trim().isNotEmpty) {
+      return LanguageAdaptationService.modeCode(
+        LanguageAdaptationService.detectMessageLanguage(userMessage),
+      );
+    }
+    return _langCode; // fallback to UI language ('en' or 'ta')
   }
 
   /// Translate key using the current language.

@@ -303,11 +303,13 @@ class CoachProvider extends ChangeNotifier {
     required String userInput,
     String? reason,
     bool tamil = false,
+    String? languageCode,
   }) async {
     final plan = RecoveryCoachService.buildRecoveryPlan(
       userInput: userInput,
       reason: reason,
       tamil: tamil,
+      languageCode: languageCode,
     );
     _recoveryPlans.insert(0, plan);
     await _save();

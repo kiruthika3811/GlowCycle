@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../constants/app_constants.dart';
 import '../providers/coach_provider.dart';
 import '../providers/food_scan_provider.dart';
+import '../providers/locale_provider.dart';
 import '../providers/mood_provider.dart';
 import '../providers/notification_provider.dart';
 import '../providers/period_provider.dart';
@@ -58,6 +59,7 @@ class _SplashScreenState extends State<SplashScreen>
       final waterProv = context.read<WaterProvider>();
       final notifProv = context.read<NotificationProvider>();
       await Future.wait([
+        context.read<LocaleProvider>().bindUser(uid),
         waterProv.bindUser(uid),
         context
             .read<PeriodProvider>()

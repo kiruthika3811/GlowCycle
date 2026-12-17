@@ -86,6 +86,7 @@ class NotificationProvider extends ChangeNotifier {
   static const int maxDailyWaterReminders = 8;
   bool _waterPromptPending = true;
   String? _lastWaterFeedback;
+  String _languageCode = 'en';
 
   StreamSubscription<String>? _actionSub;
   WaterProvider? _waterProvider;
@@ -212,6 +213,27 @@ class NotificationProvider extends ChangeNotifier {
     });
   }
 
+  void setLanguageCode(String code) {
+    if (_languageCode == code) return;
+    _languageCode = code;
+  }
+
+  String _waterNotifTitle() {
+    if (_languageCode == 'ta') return 'தண்ணீர் குடிக்கும் நேரம் 💧';
+    if (_languageCode == 'tanglish') return 'Thanni Kudika Time Aachu 💧';
+    return 'Time to Hydrate 💧';
+  }
+
+  String _waterNotifBody() {
+    if (_languageCode == 'ta') {
+      return 'சிறிது தண்ணீர் குடித்து உடலை நீரேற்றமாக வைத்திருங்கள்!';
+    }
+    if (_languageCode == 'tanglish') {
+      return 'Hey! Oru glass thanni kudichitu fresh ah irunga!';
+    }
+    return "Hey! It's time to drink some water. Stay hydrated!";
+  }
+
   void attachWaterProvider(WaterProvider wp) {
     _waterProvider = wp;
     _consumePendingBackgroundAction();
@@ -313,7 +335,10 @@ class NotificationProvider extends ChangeNotifier {
     _waterRemindersSentToday++;
     _waterPromptPending = true;
     await NotificationService.requestPermissions();
-    await NotificationService.showInteractiveWaterReminder();
+    await NotificationService.showInteractiveWaterReminder(
+      title: _waterNotifTitle(),
+      body: _waterNotifBody(),
+    );
     notifyListeners();
   }
 
@@ -399,8 +424,8 @@ class NotificationProvider extends ChangeNotifier {
       await NotificationService.schedulePeriodicWater(
         id: 200,
         intervalHours: _waterIntervalHours,
-        title: 'Time to Hydrate 💧',
-        body: "Hey! It's time to drink some water. Stay hydrated!",
+        title: _waterNotifTitle(),
+        body: _waterNotifBody(),
       );
     } else {
       await NotificationService.cancel(200);

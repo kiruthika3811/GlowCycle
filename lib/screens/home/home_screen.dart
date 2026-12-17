@@ -185,13 +185,17 @@ class _HomeScreenState extends State<HomeScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Steps: ${stepFmt.format(stepProvider.todaySteps)} / ${stepFmt.format(stepProvider.goalSteps)}',
+                            stepProvider.sensorAvailable || stepProvider.todaySteps > 0
+                                ? 'Steps: ${stepFmt.format(stepProvider.todaySteps)} / ${stepFmt.format(stepProvider.goalSteps)}'
+                                : 'Steps: Tap to enable sensor',
                             style: const TextStyle(
                                 fontSize: 15, fontWeight: FontWeight.w700),
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            '${stepProvider.distanceKm.toStringAsFixed(2)} km • ${stepProvider.estimatedCaloriesKcal.round()} kcal (est.) • ${stepProvider.walkingMinutes} min',
+                            stepProvider.sensorAvailable || stepProvider.todaySteps > 0
+                                ? '${stepProvider.distanceKm.toStringAsFixed(2)} km • ${stepProvider.estimatedCaloriesKcal.round()} kcal (est.) • ${stepProvider.walkingMinutes} min'
+                                : 'Offline 24/7 step tracking • Check sensor & permission',
                             style: TextStyle(
                               fontSize: 12,
                               color: cs.onSurface.withValues(alpha: 0.7),

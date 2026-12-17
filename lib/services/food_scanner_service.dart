@@ -261,6 +261,7 @@ class FoodScannerService {
     required String mealSlot,
     String? userHint,
     UserProfile? profile,
+    String languageCode = 'en',
   }) async {
     // 1. Try secure backend proxy if configured
     if (ApiKeys.backendBaseUrl.trim().isNotEmpty && imagePath != null) {
@@ -275,6 +276,7 @@ class FoodScannerService {
                 body: jsonEncode({
                   'mealSlot': mealSlot,
                   'hint': userHint ?? '',
+                  'language': languageCode,
                   'dietPreference': profile?.normalizedDiet ?? 'Vegetarian',
                   'imageBase64': base64Encode(bytes),
                 }),
@@ -307,8 +309,14 @@ class FoodScannerService {
               temperature: 0.3,
             ),
           );
+          final langNote = languageCode == 'ta'
+              ? 'Write plusBenefits, minusLimitations, suggestions, and nextMealSuggestion in simple Tamil (தமிழ்).'
+              : (languageCode == 'tanglish'
+                  ? 'Write plusBenefits, minusLimitations, suggestions, and nextMealSuggestion in simple Tanglish (Tamil in English letters).'
+                  : 'Write in simple English.');
           final prompt =
               'Analyze this food photo for a women\'s wellness app (meal: $mealSlot, user diet: ${profile?.normalizedDiet ?? "Vegetarian"}, user hint: "${userHint ?? ""}"). '
+              '$langNote '
               'Return ONLY valid JSON with keys: '
               'foodName (string), portionSize (string), caloriesKcal (int), proteinGrams (number), carbsGrams (number), fatGrams (number), fiberGrams (number), '
               'keyNutrients (list of strings), plusBenefits (list of 2-3 strings), minusLimitations (list of 2-3 strings checking sugar, salt, unhealthy fat, low fiber), '
@@ -338,6 +346,7 @@ class FoodScannerService {
       mealSlot: mealSlot,
       imagePath: imagePath,
       profile: profile,
+      languageCode: languageCode,
     );
   }
 
@@ -349,6 +358,7 @@ class FoodScannerService {
     UserProfile? profile,
     double portionMultiplier = 1.0,
     String? customPortion,
+    String languageCode = 'en',
   }) {
     final q = foodQuery.toLowerCase().trim();
     _FoodPreset matched = presets.first;
@@ -384,10 +394,44 @@ class FoodScannerService {
       fatGrams: matched.fat,
       fiberGrams: matched.fiber,
       keyNutrients: matched.nutrients,
-      plusBenefits: matched.plus,
-      minusLimitations: matched.minus,
-      suggestions: matched.suggestions,
-      nextMealSuggestion: matched.nextMeal,
+      plusBenefits: languageCode == 'ta'
+          ? [
+              '${matched.name} உங்கள் உடலுக்கு சக்தியும் (${matched.carbs.round()}g கார்ப்ஸ்) தேவையான ஊட்டச்சத்தையும் தருகிறது.',
+              'நார்ச்சத்து (${matched.fiber.toStringAsFixed(0)}g) செரிமானத்திற்கு உதவுகிறது.',
+            ]
+          : (languageCode == 'tanglish'
+              ? [
+                  '${matched.name} ungaluku energy (${matched.carbs.round()}g carbs) & nutrients tharum.',
+                  'Fiber (${matched.fiber.toStringAsFixed(0)}g) digestion ku nalla help pannum.',
+                ]
+              : matched.plus),
+      minusLimitations: languageCode == 'ta'
+          ? [
+              'புரதம் (${matched.protein.toStringAsFixed(0)}g) போதுமானதா என உணவின் அளவைக் கவனிக்கவும்.',
+              'சமைக்கும் எண்ணெய், உப்பு, சர்க்கரை அளவைப் பொறுத்து ஊட்டச்சத்து மாறுபடும்.',
+            ]
+          : (languageCode == 'tanglish'
+              ? [
+                  'Protein (${matched.protein.toStringAsFixed(0)}g) konjam kammi ah iruntha dal/paneer/egg serunga.',
+                  'Oil, salt, and portion size poruthu exact calories maaraalam.',
+                ]
+              : matched.minus),
+      suggestions: languageCode == 'ta'
+          ? [
+              'இத்துடன் கூடுதல் காய்கறி சாலட் அல்லது பருப்பு/சுண்டல்/தயிர் சேர்த்தால் இன்னும் சமநிலையாக இருக்கும்.',
+              'உணவின் அளவை மாற்ற கீழே உள்ள "Edit" பொத்தானைப் பயன்படுத்தலாம்.',
+            ]
+          : (languageCode == 'tanglish'
+              ? [
+                  'Kooda konjam vegetable salad, dal, or sundal/curd sertha meal innum balanced ah irukum.',
+                  'Quantity adjust panna keela irukura "Edit" button use pannunga.',
+                ]
+              : matched.suggestions),
+      nextMealSuggestion: languageCode == 'ta'
+          ? 'அடுத்த வேளை: காய்கறிகள், பருப்பு மற்றும் போதுமான தண்ணீருடன் எளிய வீட்டு உணவு.'
+          : (languageCode == 'tanglish'
+              ? 'Next meal: Light home-cooked veggies, dal/protein, and steady water intake.'
+              : matched.nextMeal),
       isAiEstimate: true,
       timestamp: DateTime.now(),
     );

@@ -327,24 +327,66 @@ class SettingsScreen extends StatelessWidget {
               icon: Icons.translate_rounded,
             ),
             GlowCard(
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: ChoiceChip(
-                      label: const Center(child: Text('English')),
-                      selected: !l10n.isTamil,
-                      selectedColor: AppColors.lavenderLight,
-                      onSelected: (_) => l10n.setLanguage('en'),
+                  const Text(
+                    'App Interface Language',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ChoiceChip(
+                          label: const Center(child: Text('English')),
+                          selected: !l10n.isTamil,
+                          selectedColor: AppColors.lavenderLight,
+                          onSelected: (_) => l10n.setLanguage('en'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: ChoiceChip(
+                          label: const Center(child: Text('தமிழ் (Tamil)')),
+                          selected: l10n.isTamil,
+                          selectedColor: AppColors.pinkLight,
+                          onSelected: (_) => l10n.setLanguage('ta'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  const Text(
+                    'AI Assistant & Guidance Language',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Auto matches how you write; or pick a preferred language anytime.',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: cs.onSurface.withValues(alpha: 0.6),
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: ChoiceChip(
-                      label: const Center(child: Text('தமிழ் (Tamil)')),
-                      selected: l10n.isTamil,
-                      selectedColor: AppColors.pinkLight,
-                      onSelected: (_) => l10n.setLanguage('ta'),
-                    ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: const [
+                      ('auto', 'Auto (Match Me)'),
+                      ('en', 'English'),
+                      ('ta', 'தமிழ் (Tamil)'),
+                      ('tanglish', 'Tanglish'),
+                    ].map((opt) {
+                      return ChoiceChip(
+                        label: Text(opt.$2, style: const TextStyle(fontSize: 12)),
+                        selected: l10n.aiPreferredLanguage == opt.$1,
+                        selectedColor: AppColors.lavenderLight,
+                        onSelected: (_) =>
+                            l10n.setAiPreferredLanguage(opt.$1),
+                      );
+                    }).toList(),
                   ),
                 ],
               ),

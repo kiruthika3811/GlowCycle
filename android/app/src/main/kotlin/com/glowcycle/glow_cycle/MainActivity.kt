@@ -2,18 +2,22 @@ package com.glowcycle.glow_cycle
 
 import android.Manifest
 import android.app.Activity
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.hardware.Sensor
-import android.hardware.SensorEvent
-import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.provider.MediaStore
+import android.provider.Settings
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -24,9 +28,8 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.max
-import kotlin.math.roundToInt
 
-class MainActivity : FlutterActivity(), SensorEventListener {
+class MainActivity : FlutterActivity() {
 
     private val sensorChannelName = "com.glowcycle.glow_cycle/sensors"
     private val stepStreamName = "com.glowcycle.glow_cycle/step_stream"
@@ -41,6 +44,7 @@ class MainActivity : FlutterActivity(), SensorEventListener {
     private var stepCounterSensor: Sensor? = null
     private var stepDetectorSensor: Sensor? = null
     private var stepEventSink: EventChannel.EventSink? = null
+    private var stepBroadcastReceiver: BroadcastReceiver? = null
 
     private var pendingPermissionResult: MethodChannel.Result? = null
     private var pendingMediaResult: MethodChannel.Result? = null
@@ -49,6 +53,7 @@ class MainActivity : FlutterActivity(), SensorEventListener {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
+        val dbHelper = StepDatabaseHelper.getInstance(this)
         sensorManager = getSystemService(Context.SENSOR_SERVICE) as? SensorManager
         stepCounterSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
         stepDetectorSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR)
@@ -72,6 +77,9 @@ class MainActivity : FlutterActivity(), SensorEventListener {
                     }
                     "requestActivityPermission" -> {
                         if (hasActivityRecognitionPermission()) {
+                            if (dbHelper.isBackgroundTrackingEnabled() && hasStepSensor()) {
+                                StepTrackingService.start(this)
+                            }
                             result.success(true)
                         } else {
                             pendingPermissionResult = result
@@ -93,6 +101,97 @@ class MainActivity : FlutterActivity(), SensorEventListener {
                             }
                         }
                     }
+                    "startBackgroundTracking" -> {
+                        dbHelper.setBackgroundTrackingEnabled(true)
+                        if (hasStepSensor() && hasActivityRecognitionPermission()) {
+                            StepTrackingService.start(this)
+                            result.success(true)
+                        } else {
+                            result.success(false)
+                        }
+                    }
+                    "stopBackgroundTracking" -> {
+                        dbHelper.setBackgroundTrackingEnabled(false)
+                        StepTrackingService.stop(this)
+                        result.success(true)
+                    }
+                    "isBackgroundTrackingRunning" -> {
+                        result.success(StepTrackingService.isRunning)
+                    }
+                    "isBatteryOptimizationIgnored" -> {
+                        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+                        val ignored = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                            pm?.isIgnoringBatteryOptimizations(packageName) ?: true
+                        } else {
+                            true
+                        }
+                        result.success(ignored)
+                    }
+                    "openBatteryOptimizationSettings" -> {
+                        try {
+                            val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                                Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                            } else {
+                                Intent(Settings.ACTION_SETTINGS)
+                            }
+                            startActivity(intent)
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.success(false)
+                        }
+                    }
+                    "isOnline" -> {
+                        result.success(checkNetworkAvailable())
+                    }
+                    "setActiveUserId" -> {
+                        val uid = call.argument<String>("userId") ?: "guest"
+                        dbHelper.setActiveUserId(uid)
+                        result.success(true)
+                    }
+                    "getTodaySteps" -> {
+                        val uid = call.argument<String>("userId") ?: dbHelper.getActiveUserId()
+                        val rec = dbHelper.getTodayRecord(uid)
+                        result.success(
+                            mapOf(
+                                "dateKey" to rec.dateKey,
+                                "steps" to rec.steps,
+                                "activeSeconds" to rec.activeSeconds,
+                                "syncStatus" to rec.syncStatus
+                            )
+                        )
+                    }
+                    "getStepHistory" -> {
+                        val uid = call.argument<String>("userId") ?: dbHelper.getActiveUserId()
+                        val days = call.argument<Int>("days") ?: 30
+                        val rows = dbHelper.getHistory(uid, days).map { rec ->
+                            mapOf(
+                                "dateKey" to rec.dateKey,
+                                "steps" to rec.steps,
+                                "activeSeconds" to rec.activeSeconds,
+                                "syncStatus" to rec.syncStatus,
+                                "updatedAt" to rec.updatedAt
+                            )
+                        }
+                        result.success(rows)
+                    }
+                    "getUnsyncedSteps" -> {
+                        val uid = call.argument<String>("userId") ?: dbHelper.getActiveUserId()
+                        val rows = dbHelper.getUnsyncedRecords(uid).map { rec ->
+                            mapOf(
+                                "dateKey" to rec.dateKey,
+                                "steps" to rec.steps,
+                                "activeSeconds" to rec.activeSeconds,
+                                "updatedAt" to rec.updatedAt
+                            )
+                        }
+                        result.success(rows)
+                    }
+                    "markStepsSynced" -> {
+                        val uid = call.argument<String>("userId") ?: dbHelper.getActiveUserId()
+                        val keys = call.argument<List<String>>("dateKeys") ?: emptyList()
+                        dbHelper.markSynced(uid, keys)
+                        result.success(true)
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -101,12 +200,18 @@ class MainActivity : FlutterActivity(), SensorEventListener {
             .setStreamHandler(object : EventChannel.StreamHandler {
                 override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
                     stepEventSink = events
-                    registerStepListener()
+                    registerStepBroadcastReceiver()
+                    if (dbHelper.isBackgroundTrackingEnabled() &&
+                        hasStepSensor() &&
+                        hasActivityRecognitionPermission()
+                    ) {
+                        StepTrackingService.start(this@MainActivity)
+                    }
                 }
 
                 override fun onCancel(arguments: Any?) {
                     stepEventSink = null
-                    sensorManager?.unregisterListener(this@MainActivity)
+                    unregisterStepBroadcastReceiver()
                 }
             })
 
@@ -131,6 +236,9 @@ class MainActivity : FlutterActivity(), SensorEventListener {
             }
     }
 
+    private fun hasStepSensor(): Boolean =
+        stepCounterSensor != null || stepDetectorSensor != null
+
     private fun hasActivityRecognitionPermission(): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ContextCompat.checkSelfPermission(this, Manifest.permission.ACTIVITY_RECOGNITION) ==
@@ -140,25 +248,52 @@ class MainActivity : FlutterActivity(), SensorEventListener {
         }
     }
 
-    private fun registerStepListener() {
-        val sm = sensorManager ?: return
-        if (!hasActivityRecognitionPermission()) return
-        val sensor = stepCounterSensor ?: stepDetectorSensor ?: return
-        sm.unregisterListener(this)
-        sm.registerListener(this, sensor, SensorManager.SENSOR_DELAY_NORMAL)
+    private fun checkNetworkAvailable(): Boolean {
+        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val net = cm.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(net) ?: return false
+            return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        }
+        @Suppress("DEPRECATION")
+        return cm.activeNetworkInfo?.isConnected == true
     }
 
-    override fun onSensorChanged(event: SensorEvent?) {
-        val e = event ?: return
-        val sink = stepEventSink ?: return
-        if (e.sensor.type == Sensor.TYPE_STEP_COUNTER && e.values.isNotEmpty()) {
-            sink.success(mapOf("type" to "counter", "total" to e.values[0].roundToInt()))
-        } else if (e.sensor.type == Sensor.TYPE_STEP_DETECTOR && e.values.isNotEmpty()) {
-            sink.success(mapOf("type" to "detector", "delta" to e.values[0].roundToInt()))
+    private fun registerStepBroadcastReceiver() {
+        if (stepBroadcastReceiver != null) return
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent?.action != StepTrackingService.ACTION_STEP_UPDATE) return
+                val steps = intent.getIntExtra(StepTrackingService.EXTRA_STEPS, 0)
+                val sec = intent.getIntExtra(StepTrackingService.EXTRA_ACTIVE_SECONDS, 0)
+                val dk = intent.getStringExtra(StepTrackingService.EXTRA_DATE_KEY)
+                    ?: StepDatabaseHelper.todayDateKey()
+                stepEventSink?.success(
+                    mapOf(
+                        "type" to "sqlite_sync",
+                        "dateKey" to dk,
+                        "steps" to steps,
+                        "activeSeconds" to sec
+                    )
+                )
+            }
+        }
+        stepBroadcastReceiver = receiver
+        val filter = IntentFilter(StepTrackingService.ACTION_STEP_UPDATE)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(receiver, filter)
         }
     }
 
-    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+    private fun unregisterStepBroadcastReceiver() {
+        val r = stepBroadcastReceiver ?: return
+        stepBroadcastReceiver = null
+        try {
+            unregisterReceiver(r)
+        } catch (_: Exception) {}
+    }
 
     private fun startGalleryFlow() {
         try {
@@ -208,7 +343,9 @@ class MainActivity : FlutterActivity(), SensorEventListener {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == reqActivityPerm) {
             val granted = hasActivityRecognitionPermission()
-            if (granted) registerStepListener()
+            if (granted && hasStepSensor() && StepDatabaseHelper.getInstance(this).isBackgroundTrackingEnabled()) {
+                StepTrackingService.start(this)
+            }
             pendingPermissionResult?.success(granted)
             pendingPermissionResult = null
         } else if (requestCode == reqCameraPerm) {
@@ -232,8 +369,7 @@ class MainActivity : FlutterActivity(), SensorEventListener {
                 res.success(null)
                 return
             }
-            val compressed = copyAndCompressUri(data.data!!)
-            res.success(compressed)
+            res.success(copyAndCompressUri(data.data!!))
         } else if (requestCode == reqCaptureCamera) {
             val res = pendingMediaResult
             val camFile = pendingCameraFile
@@ -244,8 +380,7 @@ class MainActivity : FlutterActivity(), SensorEventListener {
                 res.success(null)
                 return
             }
-            val compressed = compressFile(camFile)
-            res.success(compressed)
+            res.success(compressFile(camFile))
         }
     }
 
@@ -289,7 +424,7 @@ class MainActivity : FlutterActivity(), SensorEventListener {
     }
 
     override fun onDestroy() {
-        sensorManager?.unregisterListener(this)
+        unregisterStepBroadcastReceiver()
         super.onDestroy()
     }
 }

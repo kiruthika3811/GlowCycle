@@ -47,6 +47,7 @@ class _AuthScreenState extends State<AuthScreen> {
     final waterProv = context.read<WaterProvider>();
     final notifProv = context.read<NotificationProvider>();
     await Future.wait([
+      context.read<LocaleProvider>().bindUser(uid),
       waterProv.bindUser(uid),
       context.read<PeriodProvider>().bindUser(uid, profile: userProv.profile),
       context.read<WeightProvider>().bindUser(uid),

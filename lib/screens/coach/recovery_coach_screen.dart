@@ -63,13 +63,14 @@ class _RecoveryCoachScreenState extends State<RecoveryCoachScreen> {
   Future<void> _generate([String? preset]) async {
     final text = (preset ?? _problemCtrl.text).trim();
     if (text.isEmpty) return;
-    final tamil = context.read<LocaleProvider>().isTamil;
+    final localeProv = context.read<LocaleProvider>();
+    final resolvedLang = localeProv.resolveAiLanguage(userMessage: text);
     final plan = await context.read<CoachProvider>().createRecoveryPlan(
           userInput: text,
           reason: _reasonCtrl.text.trim().isEmpty
               ? null
               : _reasonCtrl.text.trim(),
-          tamil: tamil,
+          languageCode: resolvedLang,
         );
     if (!mounted) return;
     setState(() {

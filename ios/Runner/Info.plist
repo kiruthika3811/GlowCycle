@@ -45,5 +45,7 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSMotionUsageDescription</key>
+	<string>Glow Cycle uses motion activity sensors to count your daily walking steps offline and in the background.</string>
 </dict>
 </plist>
